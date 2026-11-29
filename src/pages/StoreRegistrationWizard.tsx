@@ -149,6 +149,10 @@ function normalizeZambianPhone(value: string) {
   return `+260${digits}`
 }
 
+function sanitizePersonName(value: string) {
+  return value.replace(/[^A-Za-z ]/g, '')
+}
+
 type StoreRegistrationWizardProps = {
   userId: string
   onCancel: () => void
@@ -210,6 +214,23 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
       setEmailVerified(Boolean(authData.user.email_confirmed_at))
       setPhone(authData.user.phone || '')
       setPhoneVerified(Boolean(authData.user.phone_confirmed_at))
+      const accountFirstName = typeof authData.user.user_metadata.first_name === 'string'
+        ? sanitizePersonName(authData.user.user_metadata.first_name.trim())
+        : ''
+      const accountLastName = typeof authData.user.user_metadata.last_name === 'string'
+        ? sanitizePersonName(authData.user.user_metadata.last_name.trim())
+        : ''
+      if (alive) {
+        setData((current) => ({
+          ...current,
+          identity: {
+            ...current.identity,
+            firstName: accountFirstName,
+            lastName: accountLastName,
+            legalName: [accountFirstName, accountLastName].filter(Boolean).join(' '),
+          },
+        }))
+      }
       const { data: terms, error: termsQueryError } = await supabase
         .from('marketspace_terms')
         .select('version, content')
@@ -234,8 +255,8 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
           const savedIdentity = draftData.identity
           const legacyName = savedIdentity?.legalName?.trim() || ''
           const [legacyFirstName = '', ...legacyLastName] = legacyName.split(/\s+/)
-          const firstName = savedIdentity?.firstName || legacyFirstName
-          const lastName = savedIdentity?.lastName || legacyLastName.join(' ')
+          const firstName = sanitizePersonName(savedIdentity?.firstName || legacyFirstName || accountFirstName)
+          const lastName = sanitizePersonName(savedIdentity?.lastName || legacyLastName.join(' ') || accountLastName)
           setData({
             ...INITIAL_DATA,
             ...draftData,
@@ -683,9 +704,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
                 </>
               )}
             </>
-          ) : (
-            <div className="store-wizard-verification">Phone verification is not required for this application.</div>
-          )}
+          ) : null}
           {TURNSTILE_SITE_KEY
             ? <TurnstileCaptcha key={captchaGeneration} onToken={receiveCaptchaToken} />
             : null}
@@ -694,13 +713,13 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
 
       {step === 2 && (
         <div className="store-wizard-fields">
-          <p className="store-wizard-description">This information is private and used only for owner verification. Your ID number is hashed on the server and not retained.</p>
+          <p className="store-wizard-description">This information is kept private and used only for owner verification.</p>
           <label>First name<input value={data.identity.firstName} onChange={(event) => {
-            const firstName = event.target.value
+            const firstName = sanitizePersonName(event.target.value)
             update('identity', { firstName, legalName: [firstName, data.identity.lastName].filter(Boolean).join(' ').trim() })
           }} autoComplete="given-name" /></label>
           <label>Last name<input value={data.identity.lastName} onChange={(event) => {
-            const lastName = event.target.value
+            const lastName = sanitizePersonName(event.target.value)
             update('identity', { lastName, legalName: [data.identity.firstName, lastName].filter(Boolean).join(' ').trim() })
           }} autoComplete="family-name" /></label>
           <label>Date of birth<input type="date" value={data.identity.dateOfBirth} onChange={(event) => update('identity', { dateOfBirth: event.target.value })} /></label>

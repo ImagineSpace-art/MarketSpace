@@ -40,7 +40,7 @@
 
 .store-wizard-progress {
   display: grid;
-  grid-template-columns: repeat(6, minmax(70px, 1fr));
+  grid-template-columns: repeat(7, minmax(70px, 1fr));
   gap: 8px;
   max-width: 720px;
   margin: 32px auto;
@@ -52,7 +52,7 @@
   display: flex;
   align-items: center;
   flex-direction: column;
-  gap: 7px;
+  gap: 3px;
   color: var(--text-muted);
   text-align: center;
 }
