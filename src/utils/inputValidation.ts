@@ -10,12 +10,20 @@ export const LIMITS = {
 export const ZAMBIA_DIAL_CODE = '+260'
 
 /**
- * Reduces anything typed or pasted (0971234567, +260 97 1234567, 260971234567)
- * to the nine digits after +260. A leading 0 is dropped, never kept.
+ * Reduces anything typed, pasted or already stored (0971234567, +260 97 1234567,
+ * 260971234567, +260971234567) to the nine digits after +260. A leading 0 is dropped.
+ * A value that starts with +260 is always read as prefix plus local digits, so a
+ * stored number such as +2609 stays "9" and never turns into "2609".
  */
 export function localPhoneDigits(value: string) {
-  let digits = value.replace(/\D/g, '')
-  if (digits.startsWith('260') && digits.length > 9) digits = digits.slice(3)
+  const trimmed = value.trim()
+  let digits: string
+  if (trimmed.startsWith(ZAMBIA_DIAL_CODE)) {
+    digits = trimmed.slice(ZAMBIA_DIAL_CODE.length).replace(/\D/g, '')
+  } else {
+    digits = trimmed.replace(/\D/g, '')
+    if (digits.startsWith('260') && digits.length > 9) digits = digits.slice(3)
+  }
   return digits.replace(/^0+/, '').slice(0, 9)
 }
 

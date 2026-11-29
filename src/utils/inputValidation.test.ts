@@ -16,6 +16,13 @@ describe('inputValidation', () => {
     expect(localPhoneDigits('0')).toBe('')
     expect(localPhoneDigits('97012345678')).toBe('970123456')
   })
+  it('does not re-add 260 to a number that is already stored', () => {
+    expect(localPhoneDigits('+2609')).toBe('9')
+    expect(toFullPhone('+2609')).toBe('+2609')
+    expect(toFullPhone(toFullPhone('9'))).toBe('+2609')
+    expect(toFullPhone(toFullPhone('260123456'))).toBe('+260260123456')
+    expect(toFullPhone('+260970123456')).toBe('+260970123456')
+  })
   it('builds the full number', () => {
     expect(toFullPhone('970123456')).toBe('+260970123456')
     expect(toFullPhone('')).toBe('')
