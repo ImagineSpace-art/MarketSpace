@@ -154,6 +154,11 @@ type StoreRegistrationWizardProps = {
   onCancel: () => void
 }
 
+/** Lowercase letters and digits only: "Fab Trend Galore!" becomes "fabtrendgalore". */
+function slugifyStoreName(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30)
+}
+
 export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationWizardProps) {
   const [data, setData] = useState<RegistrationData>(INITIAL_DATA)
   const [step, setStep] = useState(1)
@@ -739,11 +744,24 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
 
       {step === 3 && (
         <div className="store-wizard-fields">
-          <label>Store name<input value={data.store.name} onChange={(event) => update('store', { name: event.target.value })} autoComplete="organization" /></label>
+          <label>Store name<input
+            value={data.store.name}
+            maxLength={60}
+            onChange={(event) => {
+              const name = event.target.value
+              // Keep the web address in step with the name until the owner edits the address themselves.
+              const followsName = data.store.subdomain === '' || data.store.subdomain === slugifyStoreName(data.store.name)
+              update('store', followsName ? { name, subdomain: slugifyStoreName(name) } : { name })
+              if (followsName) setSubdomainState('idle')
+            }}
+            onBlur={() => { if (normalizedSubdomain.length >= 3 && subdomainState === 'idle') void checkSubdomain() }}
+            autoComplete="organization"
+          /></label>
           <label>Store web address
             <div className="store-wizard-domain-input">
               <input
                 value={data.store.subdomain}
+                maxLength={30}
                 onChange={(event) => {
                   update('store', { subdomain: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
                   setSubdomainState('idle')
