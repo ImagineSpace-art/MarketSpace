@@ -8,9 +8,10 @@ import { AdminOverview } from './AdminOverview'
 import { AdminAnnouncementsPage } from './AdminAnnouncementsPage'
 import { AdminTermsPage } from './AdminTermsPage'
 import { AdminBusinessVerificationPage } from './AdminBusinessVerificationPage'
+import { AdminUsersPage } from './AdminUsersPage'
 import { BusinessEvidenceReview, type BusinessEvidenceReadiness } from '../components/BusinessEvidenceReview'
 
-export type AdminSection = 'overview' | 'applications' | 'reports' | 'listings' | 'ads' | 'seller-verifications' | 'business-verification' | 'boosts' | 'notifications' | 'announcements' | 'audit' | 'terms'
+export type AdminSection = 'overview' | 'applications' | 'reports' | 'listings' | 'ads' | 'seller-verifications' | 'users' | 'business-verification' | 'boosts' | 'notifications' | 'announcements' | 'audit' | 'terms'
 
 type AdminOutletContext = {
   role: 'moderator' | 'admin'
@@ -751,6 +752,7 @@ export function AdminStoreReviewPage() {
   if (activeSection === 'overview') return <AdminOverview onNavigate={navigateToSection} />
   if (activeSection === 'terms') return <AdminTermsPage role={role} />
   if (activeSection === 'announcements') return <AdminAnnouncementsPage />
+  if (activeSection === 'users') return <AdminUsersPage />
   if (activeSection === 'business-verification') return <AdminBusinessVerificationPage />
   if (loading) return <section className="section-card"><p>Loading store applications…</p></section>
 

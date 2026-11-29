@@ -204,8 +204,13 @@ workspace uses a separate Supabase auth storage key from the shopper session
 and blocks access when both sessions belong to the same Auth user. Use distinct
 accounts for moderator and shopper activity.
 After reviewing and applying the new migrations, deploy the updated review and
-authentication functions with `supabase functions deploy listing-review` and
-`supabase functions deploy admin-auth`.
+authentication functions with `supabase functions deploy listing-review`,
+`supabase functions deploy admin-auth`, and
+`supabase functions deploy admin-user-directory`.
+The read-only Users page in `/admin` searches and filters users server-side,
+returns 25 rows per page, and shows store summaries. Full email addresses are
+visible only to moderators, phone numbers are masked, and identity documents,
+hashes, and residential addresses are never returned.
 Create the first administrator from an already-created, email-confirmed Auth
 user in the SQL editor:
 
