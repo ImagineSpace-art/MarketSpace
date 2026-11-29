@@ -1,19 +1,20 @@
 .admin-announcements-page {
   display: grid;
-  gap: 20px;
-  width: min(100%, 900px);
+  gap: 22px;
+  width: min(100%, 1120px);
   margin: 0 auto;
-  padding: 20px;
+  padding: clamp(12px, 2vw, 22px);
 }
 
 .admin-announcement-current,
 .admin-announcement-form {
   display: grid;
-  gap: 14px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  gap: 16px;
+  padding: clamp(18px, 2vw, 26px);
+  border: 1px solid #cbd6e5;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #f3f6fc);
+  box-shadow: 0 12px 30px rgb(22 37 63 / 7%);
 }
 
 .admin-announcement-current h3,
@@ -21,6 +22,17 @@
 .admin-announcement-current p,
 .admin-announcement-form p {
   margin: 0;
+}
+
+.admin-announcement-current h3,
+.admin-announcement-form h3 {
+  color: #172a49;
+  font-size: 1.05rem;
+}
+
+.admin-announcement-form > p {
+  color: #64748b;
+  line-height: 1.5;
 }
 
 .admin-announcement-current article {
@@ -34,6 +46,7 @@
   margin: 7px 0;
   color: var(--text-secondary);
   white-space: pre-wrap;
+  line-height: 1.55;
 }
 
 .admin-announcement-current small {
@@ -52,20 +65,37 @@
 .admin-announcement-form textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--bg);
+  border: 1px solid #bdcadc;
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: #fff;
   color: var(--text);
   font: inherit;
+}
+
+.admin-announcement-form input:focus,
+.admin-announcement-form textarea:focus {
+  border-color: #536fe2;
+  outline: 3px solid rgb(83 111 226 / 16%);
 }
 
 .admin-announcement-form textarea {
   resize: vertical;
 }
 
+.admin-announcement-form > button {
+  justify-self: start;
+}
+
 @media (max-width: 600px) {
   .admin-announcement-current article {
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-announcement-current,
+  .admin-announcement-form {
+    animation: admin-panel-enter .3s ease-out both;
   }
 }

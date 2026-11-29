@@ -167,11 +167,11 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
   const isVerified = Boolean(evidence.store.business_verified_at)
 
   return (
-    <section aria-label="Business evidence review" style={{ display: 'grid', gap: '12px' }}>
+    <section className="admin-business-evidence" aria-label="Business evidence review" style={{ display: 'grid', gap: '12px' }}>
       {evidence.store.is_own_store && <p role="note">Another moderator must review your own store.</p>}
       {error && <p role="alert" className="store-wizard-alert error">{error}</p>}
 
-      <div style={blockStyle}>
+      <div className="admin-business-evidence-block" style={blockStyle}>
         <strong>1. Business document — {verifiedDocument ? 'verified' : pendingDocument ? 'pending review' : evidence.documents[0] ? statusText(evidence.documents[0].status) : 'none submitted'}</strong>
         {evidence.documents.slice(0, 3).map(row => (
           <div key={row.id} style={{ display: 'grid', gap: '4px' }}>
@@ -195,7 +195,7 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
         )}
       </div>
 
-      <div style={blockStyle}>
+      <div className="admin-business-evidence-block" style={blockStyle}>
         <strong>2. Video call — {passedVideo ? 'passed' : pendingVideo ? 'in progress' : latestVideo ? statusText(latestVideo.status) : 'not started'}</strong>
         {!pendingVideo && !isVerified && (
           <div style={{ display: 'grid', gap: '6px' }}>
@@ -225,7 +225,7 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
         )}
       </div>
 
-      <div style={blockStyle}>
+      <div className="admin-business-evidence-block" style={blockStyle}>
         <strong>3. Endorsement — {confirmedEndorsement ? 'confirmed' : pendingEndorsement ? 'pending review' : evidence.endorsements[0] ? statusText(evidence.endorsements[0].status) : 'none submitted'}</strong>
         {evidence.endorsements.slice(0, 3).map(row => (
           <div key={row.id} style={{ display: 'grid', gap: '4px' }}>

@@ -76,11 +76,11 @@ export function AdminTermsPage({ role }: { role: 'moderator' | 'admin' }) {
   }
 
   return (
-    <section style={{ width: 'min(100%, 1000px)', margin: '0 auto', padding: 20 }}>
-      <header style={{ marginBottom: 16 }}>
+    <section className="admin-terms-page">
+      <header className="admin-terms-heading">
         <p className="admin-eyebrow">MARKETSPACE ADMINISTRATION</p>
         <h2>MarketSpace Terms of Service</h2>
-        <p style={{ color: 'var(--text-secondary)' }}>
+        <p>
           Published terms are visible to users. Every publication creates a new, immutable version.
           Sellers must review and accept the current version before submitting a store application.
         </p>
@@ -92,7 +92,7 @@ export function AdminTermsPage({ role }: { role: 'moderator' | 'admin' }) {
       {notice && <p role="status" className="store-wizard-alert notice">{notice}</p>}
       {loading ? <p>Loading published terms…</p> : (
         <>
-          <label style={{ display: 'grid', gap: 8, margin: '16px 0' }}>
+          <label className="admin-terms-editor">
             <span>Terms text</span>
             <textarea
               value={content}
@@ -100,11 +100,10 @@ export function AdminTermsPage({ role }: { role: 'moderator' | 'admin' }) {
               rows={22}
               maxLength={20000}
               disabled={role !== 'admin' || publishing}
-              style={{ width: '100%', boxSizing: 'border-box', padding: 14, font: 'inherit', lineHeight: 1.5 }}
             />
           </label>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <span style={{ color: 'var(--text-secondary)' }}>
+          <div className="admin-terms-actions">
+            <span>
               Current version: {versions[0]?.version ?? 'none'} · {content.length}/20,000 characters
             </span>
             {role === 'admin' && (
@@ -113,7 +112,7 @@ export function AdminTermsPage({ role }: { role: 'moderator' | 'admin' }) {
               </button>
             )}
           </div>
-          <h3 style={{ marginTop: 28 }}>Previous versions</h3>
+          <h3 className="admin-terms-history-heading">Previous versions</h3>
           {versions.length > 1 ? (
             <ol>
               {versions.slice(1).map(item => (

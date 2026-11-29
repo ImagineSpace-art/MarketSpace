@@ -37,8 +37,8 @@ function StoreVerificationCard({ item, onChanged }: { item: StoreItem; onChanged
   }
 
   return (
-    <article className="section-card" style={{ display: 'grid', gap: '14px' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+    <article className="section-card admin-verification-card">
+      <header className="admin-verification-card-heading">
         <div>
           <h3 style={{ margin: 0 }}>{item.shop_name}</h3>
           {item.subdomain && <small>{item.subdomain}</small>}
@@ -55,14 +55,13 @@ function StoreVerificationCard({ item, onChanged }: { item: StoreItem; onChanged
       <BusinessEvidenceReview storeId={item.store_id} onChanged={onChanged} />
 
       {isVerified ? (
-        <div style={{ display: 'grid', gap: '8px' }}>
+        <div className="admin-verification-controls">
           <input
             type="text"
             placeholder="Reason for removing the badge (required)"
             value={revokeReason}
             maxLength={500}
             onChange={event => setRevokeReason(event.target.value)}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px' }}
           />
           <button
             type="button"
@@ -74,7 +73,7 @@ function StoreVerificationCard({ item, onChanged }: { item: StoreItem; onChanged
           </button>
         </div>
       ) : (
-        <div>
+        <div className="admin-verification-controls">
           <button
             type="button"
             className="primary-btn"
@@ -129,12 +128,13 @@ export function AdminBusinessVerificationPage() {
         </button>
       </header>
 
-      <div className="listing-filters" style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
+      <div className="admin-verification-tabs" role="group" aria-label="Business verification status">
         {(['pending', 'verified'] as const).map(value => (
           <button
             key={value}
             type="button"
-            className={`filter-pill ${scope === value ? 'active' : ''}`}
+            aria-pressed={scope === value}
+            className={scope === value ? 'active' : ''}
             onClick={() => { setLoading(true); setScope(value) }}
           >
             {value === 'pending' ? 'In progress' : 'Verified'}
@@ -150,7 +150,7 @@ export function AdminBusinessVerificationPage() {
           <p>{scope === 'pending' ? 'No stores are waiting for business verification.' : 'No stores are business verified yet.'}</p>
         </section>
       ) : (
-        <div style={{ display: 'grid', gap: '16px' }}>
+        <div className="admin-verification-list">
           {stores.map(item => (
             <StoreVerificationCard key={item.store_id} item={item} onChanged={() => void load(scope)} />
           ))}

@@ -95,6 +95,43 @@ function sortOldestFirst<T>(items: T[], getDate: (item: T) => string | null | un
   })
 }
 
+const AUTOMATED_CHECK_LABELS: Record<string, string> = {
+  duplicateId: 'Duplicate identity document',
+  duplicatePhone: 'Duplicate phone number',
+  duplicateAddress: 'Duplicate address',
+  bannedUserMatch: 'Restricted account match',
+  prohibitedKeywords: 'Prohibited keywords',
+  locationProofProvided: 'Location proof',
+  idImagesProvided: 'Identity photos',
+}
+
+function getAutomatedCheckDisplay(key: string, value: unknown) {
+  const isRiskCheck = ['duplicateId', 'duplicatePhone', 'duplicateAddress', 'bannedUserMatch'].includes(key)
+  if (key === 'prohibitedKeywords' && Array.isArray(value)) {
+    const matches = value.map(item => String(item)).filter(Boolean)
+    return {
+      label: matches.length ? matches.join(', ') : 'None detected',
+      status: matches.length ? 'warning' : 'passed',
+    }
+  }
+  if (typeof value === 'boolean') {
+    if (isRiskCheck) {
+      return { label: value ? 'Potential match found' : 'No match found', status: value ? 'warning' : 'passed' }
+    }
+    if (key === 'locationProofProvided' || key === 'idImagesProvided') {
+      return { label: value ? 'Provided' : 'Not provided', status: value ? 'passed' : 'neutral' }
+    }
+  }
+  if (value === null || value === undefined) return { label: 'Not available', status: 'neutral' }
+  if (typeof value === 'string' || typeof value === 'number') return { label: String(value), status: 'neutral' }
+  if (Array.isArray(value)) return { label: value.map(item => String(item)).join(', ') || 'None', status: 'neutral' }
+  if (typeof value !== 'object') return { label: String(value), status: 'neutral' }
+  return {
+    label: Object.entries(value).map(([name, item]) => `${name.replaceAll('_', ' ')}: ${String(item)}`).join(' · '),
+    status: 'neutral',
+  }
+}
+
 function AdminReviewSplitLayout<T>({
   queueName,
   items,
@@ -119,6 +156,13 @@ function AdminReviewSplitLayout<T>({
     <div className={`admin-application-review${selectedItem ? ' has-selected-application' : ''}`}>
       <div className="admin-application-workspace">
         <aside className="admin-application-list" aria-label={`${queueName} awaiting review`}>
+          <div className="admin-review-list-header">
+            <div>
+              <span>REVIEW QUEUE</span>
+              <strong>{queueName}</strong>
+            </div>
+            <span className="admin-review-list-count">{items.length}</span>
+          </div>
           <div className="admin-application-list-items">
             {items.length > 0 ? items.map(item => {
               const id = getId(item)
@@ -886,14 +930,14 @@ export function AdminStoreReviewPage() {
         ) : boostRows.length === 0 ? (
           <section className="section-card"><p>No visibility boosts have been created.</p></section>
         ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="admin-boost-list">
             {boostRows.map(boost => {
               const expired = boost.status === 'ended' && boost.end_reason === 'expired'
               const clickRate = boost.impressions > 0
                 ? `${((boost.clicks / boost.impressions) * 100).toFixed(1)}%`
                 : '—'
               return (
-                <article className="section-card" key={boost.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                <article className="section-card admin-boost-card" key={boost.id}>
                   <div>
                     <h3 style={{ margin: '0 0 4px' }}>{boost.target_title || `${boost.target_type} (removed)`}</h3>
                     <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
@@ -970,12 +1014,12 @@ export function AdminStoreReviewPage() {
 
   if (activeSection === 'listings') {
     return (
-      <section style={{ width: 'min(100%, 1100px)', boxSizing: 'border-box', margin: '0 auto', padding: 20 }}>
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+      <section className="admin-queue-page admin-review-page">
+        <header className="admin-queue-heading">
           <div>
-            <p style={{ margin: 0, color: '#2563eb', fontSize: '.75rem', fontWeight: 800, letterSpacing: '.1em' }}>MARKETSPACE MODERATION</p>
-            <h2 style={{ margin: '4px 0' }}>Listing review</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{pendingListings.length} listings awaiting review</p>
+            <p className="admin-eyebrow">MARKETSPACE MODERATION</p>
+            <h2>Listing review</h2>
+            <p>{pendingListings.length} listings awaiting review</p>
           </div>
           <button type="button" className="secondary-btn" disabled={listingsLoading} onClick={() => void loadPendingListings()}>
             {listingsLoading ? 'Refreshing…' : 'Refresh listings'}
@@ -1066,12 +1110,12 @@ export function AdminStoreReviewPage() {
 
   if (activeSection === 'seller-verifications') {
     return (
-      <section style={{ width: 'min(100%, 1100px)', boxSizing: 'border-box', margin: '0 auto', padding: 20 }}>
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+      <section className="admin-queue-page admin-review-page">
+        <header className="admin-queue-heading">
           <div>
-            <p style={{ margin: 0, color: '#2563eb', fontSize: '.75rem', fontWeight: 800, letterSpacing: '.1em' }}>MARKETSPACE MODERATION</p>
-            <h2 style={{ margin: '4px 0' }}>Individual seller identity review</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{pendingSellerVerifications.length} submissions awaiting review</p>
+            <p className="admin-eyebrow">MARKETSPACE MODERATION</p>
+            <h2>Individual seller identity review</h2>
+            <p>{pendingSellerVerifications.length} submissions awaiting review</p>
           </div>
           <button type="button" className="secondary-btn" disabled={sellerVerificationsLoading} onClick={() => void loadPendingSellerVerifications()}>
             {sellerVerificationsLoading ? 'Refreshing…' : 'Refresh identity checks'}
@@ -1175,12 +1219,12 @@ export function AdminStoreReviewPage() {
 
   if (activeSection === 'ads') {
     return (
-      <section style={{ width: 'min(100%, 1100px)', boxSizing: 'border-box', margin: '0 auto', padding: 20 }}>
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+      <section className="admin-queue-page admin-review-page">
+        <header className="admin-queue-heading">
           <div>
-            <p style={{ margin: 0, color: '#2563eb', fontSize: '.75rem', fontWeight: 800, letterSpacing: '.1em' }}>MARKETSPACE MODERATION</p>
-            <h2 style={{ margin: '4px 0' }}>Ad review</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{pendingAds.length} ads awaiting review</p>
+            <p className="admin-eyebrow">MARKETSPACE MODERATION</p>
+            <h2>Ad review</h2>
+            <p>{pendingAds.length} ads awaiting review</p>
           </div>
           <button type="button" className="secondary-btn" disabled={adsLoading} onClick={() => void loadPendingAds()}>
             {adsLoading ? 'Refreshing…' : 'Refresh ads'}
@@ -1268,12 +1312,12 @@ export function AdminStoreReviewPage() {
 
   if (activeSection === 'reports') {
     return (
-      <section style={{ width: 'min(100%, 1100px)', margin: '0 auto', padding: 20 }}>
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+      <section className="admin-queue-page admin-review-page">
+        <header className="admin-queue-heading">
           <div>
-            <p style={{ margin: 0, color: '#2563eb', fontSize: '.75rem', fontWeight: 800, letterSpacing: '.1em' }}>MARKETSPACE MODERATION</p>
-            <h2 style={{ margin: '4px 0' }}>Store reports</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+            <p className="admin-eyebrow">MARKETSPACE MODERATION</p>
+            <h2>Store reports</h2>
+            <p>
               {reportGroups.reduce((count, group) => count + group.count, 0)} open reports across {reportGroups.length} stores
             </p>
           </div>
@@ -1376,6 +1420,13 @@ export function AdminStoreReviewPage() {
       ) : (
         <div className="admin-application-workspace">
           <aside className="admin-application-list" aria-label="Applications awaiting review">
+            <div className="admin-review-list-header">
+              <div>
+                <span>REVIEW QUEUE</span>
+                <strong>Store applications</strong>
+              </div>
+              <span className="admin-review-list-count">{applications.length}</span>
+            </div>
             <label className="admin-application-search">
               <span>Find an application</span>
               <input
@@ -1466,7 +1517,19 @@ export function AdminStoreReviewPage() {
                 </section>
                 <section>
                   <h4>Automated checks</h4>
-                  <pre>{JSON.stringify(selectedChecks, null, 2)}</pre>
+                  {Object.entries(selectedChecks).length ? (
+                    <dl className="admin-automated-checks">
+                      {Object.entries(selectedChecks).map(([key, value]) => {
+                        const check = getAutomatedCheckDisplay(key, value)
+                        return (
+                          <div key={key} className={`admin-automated-check is-${check.status}`}>
+                            <dt>{AUTOMATED_CHECK_LABELS[key] || key.replace(/([A-Z])/g, ' $1')}</dt>
+                            <dd>{check.label}</dd>
+                          </div>
+                        )
+                      })}
+                    </dl>
+                  ) : <p>No automated check results were recorded.</p>}
                 </section>
               </div>
 
