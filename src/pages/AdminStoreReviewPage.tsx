@@ -8,6 +8,7 @@ import { AdminOverview } from './AdminOverview'
 import { AdminAnnouncementsPage } from './AdminAnnouncementsPage'
 import { AdminTermsPage } from './AdminTermsPage'
 import { AdminBusinessVerificationPage } from './AdminBusinessVerificationPage'
+import { BusinessEvidenceReview, type BusinessEvidenceReadiness } from '../components/BusinessEvidenceReview'
 
 export type AdminSection = 'overview' | 'applications' | 'reports' | 'listings' | 'ads' | 'seller-verifications' | 'business-verification' | 'boosts' | 'notifications' | 'announcements' | 'audit' | 'terms'
 
@@ -258,6 +259,7 @@ export function AdminStoreReviewPage() {
   const [adReasons, setAdReasons] = useState<Record<string, string>>({})
   const [sellerVerificationReasons, setSellerVerificationReasons] = useState<Record<string, string>>({})
   const [badges, setBadges] = useState<Record<string, { verifiedId: boolean; verifiedLocation: boolean; registeredBusiness: boolean }>>({})
+  const [businessEvidenceReadiness, setBusinessEvidenceReadiness] = useState<Record<string, BusinessEvidenceReadiness>>({})
   const [recipientMode, setRecipientMode] = useState<'all' | 'selected'>('all')
   const [recipientSearch, setRecipientSearch] = useState('')
   const [recipientResults, setRecipientResults] = useState<NotificationRecipient[]>([])
@@ -273,6 +275,17 @@ export function AdminStoreReviewPage() {
   const [boostRows, setBoostRows] = useState<AdminBoost[]>([])
   const [boostsLoading, setBoostsLoading] = useState(false)
   const [moderatorUserId, setModeratorUserId] = useState('')
+
+  const handleBusinessEvidenceReadiness = useCallback((storeId: string, readiness: BusinessEvidenceReadiness) => {
+    setBusinessEvidenceReadiness(current => {
+      const previous = current[storeId]
+      if (previous?.loaded === readiness.loaded &&
+        previous?.hasEvidence === readiness.hasEvidence &&
+        previous?.ready === readiness.ready &&
+        previous?.missing.join('|') === readiness.missing.join('|')) return current
+      return { ...current, [storeId]: readiness }
+    })
+  }, [])
 
   const oldestApplications = sortOldestFirst(applications, application => application.created_at)
   const oldestListings = sortOldestFirst(pendingListings, listing => listing.created_at)
@@ -1455,6 +1468,12 @@ export function AdminStoreReviewPage() {
                 </section>
               </div>
 
+              <BusinessEvidenceReview
+                key={application.id}
+                storeId={application.id}
+                onReadinessChange={handleBusinessEvidenceReadiness}
+              />
+
               <div className="admin-application-badges">
                 {([
                   ['verifiedId', 'Verified ID'],
@@ -1478,10 +1497,26 @@ export function AdminStoreReviewPage() {
                 <button type="button" className="secondary-btn" disabled={workingId === application.id} onClick={() => void review(application, 'reject')}>
                   Reject with reason
                 </button>
-                <button type="button" className="primary-btn" disabled={workingId === application.id} onClick={() => void review(application, 'approve')}>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  disabled={workingId === application.id ||
+                    !businessEvidenceReadiness[application.id]?.loaded ||
+                    Boolean(businessEvidenceReadiness[application.id]?.hasEvidence && !businessEvidenceReadiness[application.id]?.ready)}
+                  onClick={() => void review(application, 'approve')}
+                >
                   {workingId === application.id ? 'Saving…' : 'Approve store'}
                 </button>
               </div>
+              <small>
+                {!businessEvidenceReadiness[application.id]?.loaded
+                  ? 'Loading business evidence before approval…'
+                  : businessEvidenceReadiness[application.id].hasEvidence && !businessEvidenceReadiness[application.id].ready
+                  ? `Approval requires a ${businessEvidenceReadiness[application.id].missing.join(', ')}.`
+                  : businessEvidenceReadiness[application.id].hasEvidence
+                  ? 'All business evidence checks have passed.'
+                  : 'No business evidence is attached; this legacy application will follow the existing verification flow.'}
+              </small>
             </article>
           ) : (
             <section className="section-card admin-application-detail-empty">

@@ -415,22 +415,21 @@ credentials or data.
 
 ## Business verification
 
-`202611240001_business_verification.sql` and the `business-verification` Edge
-Function add an evidence-based "Business verified" level for approved stores. A
-moderator grants it only after three checks pass: a business document verified
-against the official source, a live video call with a live-presence code, and an
-endorsement confirmed by phone. Evidence photos go to the private `store-private`
-bucket under `{user_id}/business/`, every decision is written to
-`business_verification_audit_log`, and moderators work from
-**Business verification** in the admin area.
+Store applicants now submit their business document, endorser details and signed
+endorsement photo at step 5 of the registration wizard. The moderator reviews
+these alongside the rest of the application, starts a live-presence video check,
+and records the endorsement phone confirmation from the application review.
+Evidence photos go to the private `store-private` bucket under
+`{user_id}/business/`, and every decision is written to
+`business_verification_audit_log`.
 
-A newly approved application is **not hosted** until business verification is
-complete. Approval sets `stores.status = 'awaiting_verification'`, which every
-public policy already treats as hidden. The owner gets an in-app notification and
-an email telling them to finish verification from their seller dashboard. When a
-moderator grants Business verified, the store moves to `approved` and goes live.
-Stores approved before this change stay live. After applying
-`202611250001_business_verification_gate.sql`, redeploy both functions:
+For applications with evidence, approval is blocked until the document is
+verified, the video call passes and the endorsement is confirmed. One approval
+action then sets `stores.status = 'approved'`, grants the Business verified badge,
+and notifies the owner. Public store visibility continues to require `approved`.
+Applications submitted before this flow with no evidence retain the legacy path:
+approval sets `awaiting_verification`, and the seller finishes verification from
+the dashboard. Apply the new migration and redeploy both functions:
 
 ```bash
 supabase db push

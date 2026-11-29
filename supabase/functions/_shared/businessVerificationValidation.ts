@@ -48,6 +48,35 @@ export function validateBusinessEvidencePath(path: string, userId: string, kind:
   return filename.length > 0 && /^[A-Za-z0-9._-]+$/.test(filename) && !filename.includes('..')
 }
 
+export function validateBusinessApplicationEvidence(
+  value: {
+    docType: unknown
+    docNumber: unknown
+    filePath: unknown
+    endorserName: unknown
+    endorserRole: unknown
+    endorserPhone: unknown
+    letterPath: unknown
+  },
+  userId: string,
+) {
+  const asString = (item: unknown) => typeof item === 'string' ? item.trim() : ''
+  if (!isBusinessDocumentType(value.docType)) return 'Choose a valid business document type.'
+  if (!isValidDocumentNumber(asString(value.docNumber))) {
+    return 'Enter the document number (3 to 40 letters, numbers, spaces or - / . _).'
+  }
+  if (!validateBusinessEvidencePath(asString(value.filePath), userId, 'document')) {
+    return 'Upload the business document photo to your private verification folder.'
+  }
+  if (!isValidPersonOrRole(asString(value.endorserName))) return 'Enter the endorser’s full name.'
+  if (!isValidPersonOrRole(asString(value.endorserRole))) return 'Enter the endorser’s role, for example Iringa Mall management.'
+  if (!isValidEndorserPhone(asString(value.endorserPhone))) return 'Enter a phone number with 9 to 15 digits.'
+  if (!validateBusinessEvidencePath(asString(value.letterPath), userId, 'endorsement')) {
+    return 'Upload the endorsement letter photo to your private verification folder.'
+  }
+  return ''
+}
+
 type StatusRow = { status: string }
 
 /** The same rule the database enforces before it sets the badge. */

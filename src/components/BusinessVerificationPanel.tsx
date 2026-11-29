@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { getFunctionErrorMessage } from '../utils/functionError'
-import { randomId } from '../utils/randomId'
-import { makeMetadataFreeImage } from '../features/marketplace/metadataFreeImage'
+import { uploadBusinessEvidence } from '../utils/businessEvidenceUpload'
 import {
   BUSINESS_DOCUMENT_LABELS,
   BUSINESS_DOCUMENT_TYPES,
@@ -43,6 +42,7 @@ type StatusResponse = {
     live: boolean
     awaitingVerification: boolean
     businessVerifiedAt: string | null
+    pendingReview: boolean
   } | null
   documents?: DocumentRow[]
   videoCheck?: VideoCheck | null
@@ -74,19 +74,6 @@ function stepLabel(status: string | undefined) {
   if (status === 'pending') return 'Waiting for review'
   if (status === 'rejected' || status === 'failed' || status === 'not_confirmed') return 'Not accepted'
   return 'Not started'
-}
-
-async function uploadEvidence(file: File, kind: 'document' | 'endorsement') {
-  const { data: userData, error: userError } = await supabase.auth.getUser()
-  if (userError || !userData.user) throw new Error('Sign in again before submitting verification evidence.')
-  const blob = await makeMetadataFreeImage(file)
-  const path = `${userData.user.id}/business/${kind}/${randomId()}.jpg`
-  const { error } = await supabase.storage.from('store-private').upload(path, blob, {
-    contentType: 'image/jpeg',
-    upsert: false,
-  })
-  if (error) throw error
-  return path
 }
 
 /**
@@ -154,9 +141,8 @@ export function BusinessVerificationPanel() {
     }
     setDocError('')
     setDocBusy(true)
-    let path = ''
     try {
-      path = await uploadEvidence(docFile, 'document')
+      const path = await uploadBusinessEvidence(docFile, 'document')
       const { error } = await supabase.functions.invoke('business-verification', {
         body: { action: 'submit_document', docType, docNumber: docNumber.trim(), filePath: path },
       })
@@ -181,7 +167,7 @@ export function BusinessVerificationPanel() {
     setEndorsementError('')
     setEndorsementBusy(true)
     try {
-      const letterPath = await uploadEvidence(letterFile, 'endorsement')
+      const letterPath = await uploadBusinessEvidence(letterFile, 'endorsement')
       const { error } = await supabase.functions.invoke('business-verification', {
         body: {
           action: 'submit_endorsement',
@@ -216,7 +202,7 @@ export function BusinessVerificationPanel() {
       </section>
     )
   }
-  if (!status?.store || !status.store.approved) return null
+  if (!status?.store || (!status.store.approved && !status.store.pendingReview)) return null
 
   if (status.store.businessVerifiedAt) {
     return (
@@ -240,13 +226,19 @@ export function BusinessVerificationPanel() {
   const documentDone = Boolean(verifiedDocument)
   const endorsementDone = Boolean(confirmedEndorsement)
   const videoDone = video?.status === 'passed'
+  const canSubmitEvidence = !status.store.pendingReview
 
   return (
     <section className="setting-box" aria-labelledby="business-verification-title" style={{ display: 'grid', gap: '14px' }}>
       <div>
         <h3 id="business-verification-title">
-          {status.store.awaitingVerification ? 'Finish verification to take your store live' : 'Get Business verified'}
+          {status.store.pendingReview
+            ? 'Business verification evidence submitted'
+            : status.store.awaitingVerification ? 'Finish verification to take your store live' : 'Get Business verified'}
         </h3>
+        {status.store.pendingReview && (
+          <p role="status">Your application and business evidence are under review. A moderator will arrange a short video call. Your store goes live once all checks pass.</p>
+        )}
         {status.store.awaitingVerification && (
           <p role="status" style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #f59e0b', background: 'rgba(245, 158, 11, 0.12)' }}>
             <strong>Your application was approved, but your store is not live yet.</strong> To keep fake stores off
@@ -263,13 +255,15 @@ export function BusinessVerificationPanel() {
       <div style={stepStyle}>
         <strong>1. Business document — {documentDone ? 'Passed' : stepLabel(latestDocument?.status)}</strong>
         {latestDocument?.status === 'rejected' && latestDocument.reason && (
-          <p role="status">Not accepted: {latestDocument.reason} You can submit it again.</p>
+          <p role="status">Not accepted: {latestDocument.reason}{canSubmitEvidence ? ' You can submit it again.' : ''}</p>
         )}
-        {documentDone || latestDocument?.status === 'pending' ? (
+        {documentDone || latestDocument?.status === 'pending' || !canSubmitEvidence ? (
           <p>
-            {BUSINESS_DOCUMENT_LABELS[(verifiedDocument || latestDocument).doc_type]} · {(verifiedDocument || latestDocument).doc_number}
+            {latestDocument
+              ? `${BUSINESS_DOCUMENT_LABELS[(verifiedDocument || latestDocument).doc_type]} · ${(verifiedDocument || latestDocument).doc_number}`
+              : 'No document submitted.'}
           </p>
-        ) : (
+        ) : canSubmitEvidence ? (
           <form onSubmit={event => void submitDocument(event)} style={{ display: 'grid', gap: '10px' }}>
             <label style={{ display: 'grid', gap: '6px' }}>
               Document type
@@ -306,7 +300,7 @@ export function BusinessVerificationPanel() {
               {docBusy ? 'Submitting…' : 'Submit document'}
             </button>
           </form>
-        )}
+        ) : null}
       </div>
 
       <div style={stepStyle}>
@@ -321,22 +315,24 @@ export function BusinessVerificationPanel() {
           <p role="status">Not accepted: {video.notes} A moderator will arrange another call.</p>
         ) : videoDone ? (
           <p>Your call check passed.</p>
-        ) : (
+        ) : canSubmitEvidence ? (
           <p>
             After your document is accepted, a moderator will contact you to arrange a short video call. Have your
             original documents ready and be at your shop.
           </p>
-        )}
+        ) : null}
       </div>
 
       <div style={stepStyle}>
         <strong>3. Endorsement — {endorsementDone ? 'Passed' : stepLabel(latestEndorsement?.status)}</strong>
         {latestEndorsement?.status === 'not_confirmed' && latestEndorsement.notes && (
-          <p role="status">Not accepted: {latestEndorsement.notes} You can submit another endorsement.</p>
+          <p role="status">Not accepted: {latestEndorsement.notes}{canSubmitEvidence ? ' You can submit another endorsement.' : ''}</p>
         )}
-        {endorsementDone || latestEndorsement?.status === 'pending' ? (
-          <p>{(confirmedEndorsement || latestEndorsement).endorser_name} · {(confirmedEndorsement || latestEndorsement).endorser_role}</p>
-        ) : (
+        {endorsementDone || latestEndorsement?.status === 'pending' || !canSubmitEvidence ? (
+          <p>{latestEndorsement
+            ? `${(confirmedEndorsement || latestEndorsement).endorser_name} · ${(confirmedEndorsement || latestEndorsement).endorser_role}`
+            : 'No endorsement submitted.'}</p>
+        ) : canSubmitEvidence ? (
           <form onSubmit={event => void submitEndorsement(event)} style={{ display: 'grid', gap: '10px' }}>
             <p>
               Ask someone who knows your shop, such as a market association chairperson, a ward or council office,
@@ -377,7 +373,7 @@ export function BusinessVerificationPanel() {
               {endorsementBusy ? 'Submitting…' : 'Submit endorsement'}
             </button>
           </form>
-        )}
+        ) : null}
       </div>
     </section>
   )

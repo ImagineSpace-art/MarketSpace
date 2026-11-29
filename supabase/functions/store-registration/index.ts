@@ -8,6 +8,10 @@ import {
 } from '../_shared/storeRegistrationValidation.ts'
 import { hashSensitiveIdentifier } from '../_shared/storeRegistrationHash.ts'
 import { STORE_PROHIBITED_TERMS } from '../_shared/storeTemplateSchema.ts'
+import {
+  validateBusinessApplicationEvidence,
+  validateBusinessEvidencePath,
+} from '../_shared/businessVerificationValidation.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') || '*',
@@ -139,7 +143,7 @@ async function checkAvailable(admin: SupabaseClient, slug: string, userId: strin
   return data === true
 }
 
-function validateDraftStep(step: number, data: Json) {
+function validateDraftStep(step: number, data: Json, userId: string) {
   if (step <= 2) {
     const identity = getStepData(data, 'identity')
     if (step === 2) {
@@ -176,6 +180,11 @@ function validateDraftStep(step: number, data: Json) {
     if (store.type === 'meetup_only' && !getString(location.safeMeetupLocations)) return 'List the safe meetup locations.'
   }
   if (step >= 5) {
+    const business = getStepData(data, 'business')
+    const businessError = validateBusinessApplicationEvidence(business, userId)
+    if (businessError) return businessError
+  }
+  if (step >= 6) {
     const policies = getStepData(data, 'policies')
     if (policies.termsAccepted !== true || policies.prohibitedItemsAccepted !== true) {
       return 'Accept all required policies before continuing.'
@@ -190,6 +199,42 @@ async function verifyPrivateImage(admin: SupabaseClient, path: string, userId: s
   if (!path.startsWith(`${userId}/${folder}/`) || path.includes('..')) throw new Error('A private verification image is missing or invalid.')
   const { error } = await admin.storage.from('store-private').createSignedUrl(path, 30)
   if (error) throw new Error('A private verification image could not be verified.')
+}
+
+async function clearUnverifiedBusinessEvidence(admin: SupabaseClient, storeId: string, submittedPaths: string[]) {
+  const [documents, endorsements, videoChecks] = await Promise.all([
+    admin.from('store_business_documents').select('id, file_path').eq('store_id', storeId).neq('status', 'verified'),
+    admin.from('store_endorsements').select('id, letter_path').eq('store_id', storeId).neq('status', 'confirmed'),
+    admin.from('store_video_checks').select('id').eq('store_id', storeId).eq('status', 'pending'),
+  ])
+  if (documents.error || endorsements.error || videoChecks.error) {
+    throw new Error('Earlier business evidence could not be checked for resubmission.')
+  }
+
+  const documentIds = (documents.data || []).map(row => row.id)
+  const endorsementIds = (endorsements.data || []).map(row => row.id)
+  const videoIds = (videoChecks.data || []).map(row => row.id)
+  if (documentIds.length) {
+    const { error } = await admin.from('store_business_documents').delete().in('id', documentIds)
+    if (error) throw new Error('Earlier business document records could not be replaced.')
+  }
+  if (endorsementIds.length) {
+    const { error } = await admin.from('store_endorsements').delete().in('id', endorsementIds)
+    if (error) throw new Error('Earlier endorsement records could not be replaced.')
+  }
+  if (videoIds.length) {
+    const { error } = await admin.from('store_video_checks').delete().in('id', videoIds)
+    if (error) throw new Error('An earlier pending video check could not be replaced.')
+  }
+
+  const filePaths = [
+    ...(documents.data || []).map(row => row.file_path),
+    ...(endorsements.data || []).map(row => row.letter_path),
+  ].filter(path => !submittedPaths.includes(path))
+  if (filePaths.length) {
+    const { error } = await admin.storage.from('store-private').remove(filePaths)
+    if (error) throw new Error('Earlier business evidence files could not be removed.')
+  }
 }
 
 async function sendOwnerEmail(to: string, subject: string, html: string) {
@@ -207,7 +252,7 @@ async function sendOwnerEmail(to: string, subject: string, html: string) {
 
 async function saveDraft(context: HandlerContext, body: Json) {
   const step = Number(body.step)
-  if (!Number.isInteger(step) || step < 1 || step > 5) return fail('Invalid application step.')
+  if (!Number.isInteger(step) || step < 1 || step > 6) return fail('Invalid application step.')
   const rateLimitAction = step === 2 ? 'identity' : 'draft'
   await enforceRateLimit(context.admin, context.request, context.userId, rateLimitAction, step === 2 ? 5 : 30)
   if (step === 1) {
@@ -223,7 +268,7 @@ async function saveDraft(context: HandlerContext, body: Json) {
   if (step === 2 && !isValidZambianNrc(getString(body.identityNumber))) {
     return fail('Enter your 9-digit NRC number using numbers only.')
   }
-  const validationMessage = validateDraftStep(step, data)
+  const validationMessage = validateDraftStep(step, data, context.userId)
   if (validationMessage) return fail(validationMessage)
   const store = getStepData(data, 'store')
   if (step >= 3 && !(await checkAvailable(context.admin, getString(store.subdomain).toLowerCase(), context.userId))) {
@@ -260,6 +305,19 @@ async function saveDraft(context: HandlerContext, body: Json) {
       updated_at: new Date().toISOString(),
     })
     if (identityError) throw new Error('Owner verification details could not be saved securely.')
+  }
+  if (step === 5) {
+    const business = getStepData(data, 'business')
+    const filePath = getString(business.filePath)
+    const letterPath = getString(business.letterPath)
+    if (!validateBusinessEvidencePath(filePath, context.userId, 'document')) {
+      return fail('Upload the business document photo to your private verification folder.')
+    }
+    if (!validateBusinessEvidencePath(letterPath, context.userId, 'endorsement')) {
+      return fail('Upload the endorsement letter photo to your private verification folder.')
+    }
+    await verifyPrivateImage(context.admin, filePath, context.userId, 'business/document')
+    await verifyPrivateImage(context.admin, letterPath, context.userId, 'business/endorsement')
   }
 
   const safeData = structuredClone(data)
@@ -311,14 +369,25 @@ async function submitApplication(context: HandlerContext, body: Json) {
     .maybeSingle()
   if (draftError || !draft) return fail('Save all application steps before submitting.')
   if (draft.status !== 'draft') return fail('This application has already been submitted.', 409)
-  if (draft.current_step < 6) return fail('Complete every application step before submitting.')
   const data = getObject(draft.data)
-  const validationMessage = validateDraftStep(5, data)
+  const business = getStepData(data, 'business')
+  if (!Object.keys(business).length) return fail('Complete the business verification step before submitting.')
+  if (draft.current_step < 7) return fail('Complete every application step before submitting.')
+  const validationMessage = validateDraftStep(6, data, context.userId)
   if (validationMessage) return fail(validationMessage)
 
   const identity = getStepData(data, 'identity')
   const storeData = getStepData(data, 'store')
   const location = getStepData(data, 'location')
+  const businessData = getStepData(data, 'business')
+  const businessDocumentPath = getString(businessData.filePath)
+  const endorsementLetterPath = getString(businessData.letterPath)
+  await verifyPrivateImage(context.admin, businessDocumentPath, context.userId, 'business/document')
+  await verifyPrivateImage(context.admin, endorsementLetterPath, context.userId, 'business/endorsement')
+  if (!validateBusinessEvidencePath(businessDocumentPath, context.userId, 'document') ||
+    !validateBusinessEvidencePath(endorsementLetterPath, context.userId, 'endorsement')) {
+    return fail('Business evidence must be uploaded to your private verification folder.')
+  }
   const { data: ownerIdentity, error: identityError } = await context.admin
     .from('store_owner_identity')
     .select('id_number_hash, id_image_path, selfie_path, legal_name')
@@ -424,6 +493,16 @@ async function submitApplication(context: HandlerContext, body: Json) {
   const flagged = results.duplicateId || results.duplicatePhone || results.duplicateAddress ||
     results.bannedUserMatch || results.prohibitedKeywords.length > 0
 
+  const { data: previousStore, error: previousStoreError } = await context.admin
+    .from('stores')
+    .select('id, status')
+    .eq('user_id', context.userId)
+    .maybeSingle()
+  if (previousStoreError) throw new Error('The previous store application could not be checked.')
+  if (previousStore && ['rejected', 'pending_review'].includes(previousStore.status)) {
+    await clearUnverifiedBusinessEvidence(context.admin, previousStore.id, [businessDocumentPath, endorsementLetterPath])
+  }
+
   const storePayload = {
     user_id: context.userId,
     shop_name: getString(storeData.name),
@@ -452,6 +531,8 @@ async function submitApplication(context: HandlerContext, body: Json) {
     storefront_latitude: location.latitude ? Number(location.latitude) : null,
     storefront_longitude: location.longitude ? Number(location.longitude) : null,
     status: 'pending_review',
+    business_verification_required: false,
+    business_verified_at: null,
     probation_state: 'probation',
     active_listing_limit: 10,
   }
@@ -477,6 +558,39 @@ async function submitApplication(context: HandlerContext, body: Json) {
     throw new Error(`Store application could not be submitted (database error ${databaseErrorCode}).`)
   }
   if (!savedStore) throw new Error('Store application could not be submitted because no store record was returned.')
+
+  const { data: document, error: documentError } = await context.admin.from('store_business_documents').insert({
+    store_id: savedStore.id,
+    doc_type: getString(businessData.docType),
+    doc_number: getString(businessData.docNumber),
+    file_path: businessDocumentPath,
+    status: 'pending',
+  }).select('id').single()
+  if (documentError || !document) throw new Error('Business document evidence could not be recorded.')
+  const { data: endorsement, error: endorsementError } = await context.admin.from('store_endorsements').insert({
+    store_id: savedStore.id,
+    endorser_name: getString(businessData.endorserName),
+    endorser_role: getString(businessData.endorserRole),
+    endorser_phone: getString(businessData.endorserPhone),
+    letter_path: endorsementLetterPath,
+    status: 'pending',
+  }).select('id').single()
+  if (endorsementError || !endorsement) throw new Error('Endorsement evidence could not be recorded.')
+  const { error: businessAuditError } = await context.admin.from('business_verification_audit_log').insert([
+    {
+      store_id: savedStore.id,
+      actor_user_id: context.userId,
+      action: 'document_submitted',
+      details: { document_id: document.id, doc_type: getString(businessData.docType) },
+    },
+    {
+      store_id: savedStore.id,
+      actor_user_id: context.userId,
+      action: 'endorsement_submitted',
+      details: { endorsement_id: endorsement.id },
+    },
+  ])
+  if (businessAuditError) throw new Error('Business evidence submissions could not be audited.')
 
   const { error: locationError } = await context.admin.from('store_location_verifications').upsert({
     store_id: savedStore.id,
@@ -597,18 +711,43 @@ async function reviewApplication(context: HandlerContext, body: Json) {
   if (storeError || !store) return fail('The application is no longer pending review.', 404)
 
   const approved = decision === 'approve'
-  const { error: updateError } = await context.admin.from('stores').update({
-    // An approved application is not hosted until business verification is complete.
-    status: approved ? 'awaiting_verification' : 'rejected',
-    business_verification_required: approved,
-    rejection_reason: approved ? null : reason,
-    verified_id: approved && body.verifiedId === true,
-    verified_location: approved && body.verifiedLocation === true,
-    registered_business: approved && body.registeredBusiness === true,
-    probation_state: 'probation',
-    active_listing_limit: 10,
-  }).eq('id', store.id)
-  if (updateError) throw new Error('The review decision could not be saved.')
+  const [documents, videoChecks, endorsements] = approved
+    ? await Promise.all([
+      context.admin.from('store_business_documents').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      context.admin.from('store_video_checks').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+      context.admin.from('store_endorsements').select('id', { count: 'exact', head: true }).eq('store_id', store.id),
+    ])
+    : [{ count: 0, error: null }, { count: 0, error: null }, { count: 0, error: null }]
+  if (documents.error || videoChecks.error || endorsements.error) {
+    throw new Error('Business verification evidence could not be checked.')
+  }
+  const hasBusinessEvidence = Boolean(documents.count || videoChecks.count || endorsements.count)
+  let finalStatus: 'approved' | 'awaiting_verification' | 'rejected'
+  if (approved && hasBusinessEvidence) {
+    const { error } = await context.admin.rpc('business_approve_application', {
+      p_store_id: store.id,
+      p_reviewer_id: context.userId,
+    })
+    if (error) {
+      if (error.code === 'P0001') return fail(error.message)
+      throw new Error('The application could not be approved with business verification.')
+    }
+    finalStatus = 'approved'
+  } else {
+    finalStatus = approved ? 'awaiting_verification' : 'rejected'
+    const { error: updateError } = await context.admin.from('stores').update({
+      status: finalStatus,
+      business_verification_required: approved,
+      business_verified_at: null,
+      rejection_reason: approved ? null : reason,
+      verified_id: approved && body.verifiedId === true,
+      verified_location: approved && body.verifiedLocation === true,
+      registered_business: approved && body.registeredBusiness === true,
+      probation_state: 'probation',
+      active_listing_limit: 10,
+    }).eq('id', store.id)
+    if (updateError) throw new Error('The review decision could not be saved.')
+  }
 
   const { error: identityUpdateError } = await context.admin
     .from('store_owner_identity')
@@ -639,7 +778,8 @@ async function reviewApplication(context: HandlerContext, body: Json) {
       verifiedId: body.verifiedId === true,
       verifiedLocation: body.verifiedLocation === true,
       registeredBusiness: body.registeredBusiness === true,
-      awaitingBusinessVerification: approved,
+      awaitingBusinessVerification: approved && !hasBusinessEvidence,
+      businessVerified: approved && hasBusinessEvidence,
     },
   })
   if (auditError) throw new Error('The review action could not be audited.')
@@ -649,27 +789,30 @@ async function reviewApplication(context: HandlerContext, body: Json) {
     updated_at: new Date().toISOString(),
   }).eq('user_id', store.user_id)
 
-  // In-app notification: approval is not the end, verification is what takes the store live.
-  await context.admin.from('notifications').insert({
-    user_id: store.user_id,
-    title: approved ? 'Finish verification to take your store live' : 'Store application not approved',
-    body: approved
-      ? `Your application for "${store.shop_name}" was approved, but your store will not be hosted until you finish business verification. Open your seller dashboard and complete the three steps: business document, video call and endorsement.`
-      : `Your application for "${store.shop_name}" was not approved. Reason: ${reason}`,
-    link_url: '/profile',
-  })
+  if (!approved || !hasBusinessEvidence) {
+    await context.admin.from('notifications').insert({
+      user_id: store.user_id,
+      title: approved ? 'Finish verification to take your store live' : 'Store application not approved',
+      body: approved
+        ? `Your application for "${store.shop_name}" was approved, but your store will not be hosted until you finish business verification. Open your seller dashboard and complete the three steps: business document, video call and endorsement.`
+        : `Your application for "${store.shop_name}" was not approved. Reason: ${reason}`,
+      link_url: '/profile',
+    })
+  }
 
   const { data: owner } = await context.admin.auth.admin.getUserById(store.user_id)
   const emailWarning = owner.user?.email
     ? await sendOwnerEmail(
       owner.user.email,
-      approved ? 'Your MarketSpace store was approved' : 'Your MarketSpace store needs changes',
-      approved
+      approved ? (hasBusinessEvidence ? 'Your store is live and Business verified' : 'Your MarketSpace store was approved') : 'Your MarketSpace store needs changes',
+      approved && hasBusinessEvidence
+        ? `<p>Your store <strong>${escapeHtml(store.shop_name)}</strong> is live and Business verified.</p>`
+        : approved
         ? `<p>Your store application for <strong>${escapeHtml(store.shop_name)}</strong> has been approved.</p><p><strong>Your store is not live yet.</strong> To protect shoppers from fake stores, it will not be hosted until you finish business verification. Open your seller dashboard on MarketSpace and complete the three steps: submit a business document, take a short video call with a moderator, and provide an endorsement.</p>`
         : `<p>Your store <strong>${escapeHtml(store.shop_name)}</strong> was not approved.</p><p>Reason: ${escapeHtml(reason)}</p><p>You can update your application and resubmit it.</p>`,
     )
     : 'Owner email address is unavailable; notification was not sent.'
-  return respond({ success: true, emailWarning: emailWarning || undefined })
+  return respond({ success: true, status: finalStatus, emailWarning: emailWarning || undefined })
 }
 
 async function deleteIdentityImages(context: HandlerContext) {

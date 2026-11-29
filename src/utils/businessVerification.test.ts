@@ -7,6 +7,7 @@ import {
   isValidDocumentNumber,
   isValidEndorserPhone,
   isValidPersonOrRole,
+  validateBusinessApplicationEvidence,
   validateBusinessEvidencePath,
 } from '../../supabase/functions/_shared/businessVerificationValidation'
 
@@ -55,6 +56,28 @@ describe('private evidence paths', () => {
     expect(validateBusinessEvidencePath(`${USER}/business/document/../x.jpg`, USER, 'document')).toBe(false)
     expect(validateBusinessEvidencePath(`${USER}/business/document/`, USER, 'document')).toBe(false)
     expect(validateBusinessEvidencePath(`${USER}/business/document/a b.jpg`, USER, 'document')).toBe(false)
+  })
+})
+
+describe('application business evidence validation', () => {
+  const validEvidence = {
+    docType: 'lease_or_landlord_letter',
+    docNumber: 'LEASE-2026-01',
+    filePath: `${USER}/business/document/lease.jpg`,
+    endorserName: 'Iringa Mall Management',
+    endorserRole: 'Property manager',
+    endorserPhone: '+260 977 123 456',
+    letterPath: `${USER}/business/endorsement/letter.jpg`,
+  }
+
+  it('accepts a complete application evidence payload', () => {
+    expect(validateBusinessApplicationEvidence(validEvidence, USER)).toBe('')
+  })
+
+  it('requires both owner-scoped evidence files and valid endorser details', () => {
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, filePath: '' }, USER)).toContain('business document photo')
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, letterPath: '' }, USER)).toContain('endorsement letter photo')
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, endorserPhone: '12345' }, USER)).toContain('phone number')
   })
 })
 

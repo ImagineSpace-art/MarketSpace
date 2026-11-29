@@ -10,6 +10,15 @@ import { PILOT_MALL, STORE_REGISTRATION_LOCATIONS, isValidUnitNumber } from '../
 import { StorePoliciesEditor } from '../components/StorePoliciesEditor'
 import { normalizeStorePolicies, validateStorePolicies, type StorePolicy } from '../utils/storePolicies'
 import { randomId } from '../utils/randomId'
+import { uploadBusinessEvidence } from '../utils/businessEvidenceUpload'
+import {
+  BUSINESS_DOCUMENT_LABELS,
+  BUSINESS_DOCUMENT_TYPES,
+  isValidDocumentNumber,
+  isValidEndorserPhone,
+  isValidPersonOrRole,
+  type BusinessDocumentType,
+} from '../../supabase/functions/_shared/businessVerificationValidation'
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
 
@@ -43,6 +52,15 @@ type RegistrationData = {
     safeMeetupLocations: string
     verificationMethod: 'photo' | 'video'
     proofPath: string
+  }
+  business: {
+    docType: BusinessDocumentType
+    docNumber: string
+    filePath: string
+    endorserName: string
+    endorserRole: string
+    endorserPhone: string
+    letterPath: string
   }
   policies: {
     termsAccepted: boolean
@@ -85,6 +103,15 @@ const INITIAL_DATA: RegistrationData = {
     verificationMethod: 'photo',
     proofPath: '',
   },
+  business: {
+    docType: 'lease_or_landlord_letter',
+    docNumber: '',
+    filePath: '',
+    endorserName: '',
+    endorserRole: '',
+    endorserPhone: '',
+    letterPath: '',
+  },
   policies: {
     termsAccepted: false,
     termsAcceptedVersion: '',
@@ -98,6 +125,7 @@ const STEP_TITLES = [
   'Owner identity',
   'Store details',
   'Location',
+  'Business verification',
   'Policies',
   'Review & submit',
 ]
@@ -208,6 +236,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
           setData({
             ...INITIAL_DATA,
             ...draftData,
+            business: { ...INITIAL_DATA.business, ...draftData.business },
             store: { ...INITIAL_DATA.store, ...draftData.store, type: 'physical' },
             location: { ...INITIAL_DATA.location, ...draftData.location, marketplaceLocation: PILOT_MALL },
             identity: {
@@ -227,8 +256,18 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
               }),
             },
           })
-          setStep(Math.min(Math.max(Number(draft.current_step) || 1, 1), 6))
+          setStep(!draftData.business
+            ? 5
+            : Math.min(Math.max(Number(draft.current_step) || 1, 1), 7))
           if (draft.status !== 'draft') setApplicationStatus(draft.status)
+          if (draft.status === 'approved') {
+            const { data: store } = await supabase
+              .from('stores')
+              .select('business_verified_at')
+              .eq('user_id', userId)
+              .maybeSingle()
+            if (alive && store?.business_verified_at) setApplicationStatus('business_verified')
+          }
           if (draft.status === 'rejected') {
             const { data: store } = await supabase.from('stores').select('rejection_reason').eq('user_id', userId).maybeSingle()
             if (alive && store?.rejection_reason) setRejectionReason(store.rejection_reason)
@@ -395,6 +434,26 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
     }
   }
 
+  const uploadBusinessImage = async (
+    event: ChangeEvent<HTMLInputElement>,
+    kind: 'document' | 'endorsement',
+  ) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    setSaving(true)
+    try {
+      const path = await uploadBusinessEvidence(file, kind)
+      update('business', kind === 'document' ? { filePath: path } : { letterPath: path })
+      setNotice('Private image uploaded. It is only available to authorized reviewers.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The image could not be uploaded.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const searchAddress = async () => {
     setError('')
     const address = PILOT_MALL
@@ -481,6 +540,15 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         }
         await saveDraft(4)
       } else if (step === 5) {
+        if (!BUSINESS_DOCUMENT_TYPES.includes(data.business.docType)) throw new Error('Choose a valid business document type.')
+        if (!isValidDocumentNumber(data.business.docNumber)) throw new Error('Enter the document number (3 to 40 letters, numbers, spaces or - / . _).')
+        if (!data.business.filePath) throw new Error('Upload a clear photo of your business document.')
+        if (!isValidPersonOrRole(data.business.endorserName)) throw new Error('Enter the endorser’s full name.')
+        if (!isValidPersonOrRole(data.business.endorserRole)) throw new Error('Enter the endorser’s role, for example Iringa Mall management.')
+        if (!isValidEndorserPhone(data.business.endorserPhone)) throw new Error('Enter a phone number with 9 to 15 digits.')
+        if (!data.business.letterPath) throw new Error('Upload a photo of the signed endorsement letter.')
+        await saveDraft(5)
+      } else if (step === 6) {
         if (!termsDocument) throw new Error(termsError || 'MarketSpace terms are unavailable. Please try again later.')
         if (!data.policies.termsAccepted ||
           data.policies.termsAcceptedVersion !== String(termsDocument.version) ||
@@ -489,9 +557,9 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         }
         const policiesError = validateStorePolicies(data.policies.storePolicies)
         if (policiesError) throw new Error(policiesError)
-        await saveDraft(5)
+        await saveDraft(6)
       }
-      setStep((current) => Math.min(current + 1, 6))
+      setStep((current) => Math.min(current + 1, 7))
     } catch (err) {
       if (step === 1 && TURNSTILE_SITE_KEY) {
         setCaptchaToken('')
@@ -536,7 +604,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
     </label>
   )
 
-  const isPending = applicationStatus === 'pending_review' || applicationStatus === 'approved'
+  const isPending = applicationStatus === 'pending_review' || applicationStatus === 'approved' || applicationStatus === 'business_verified'
   const normalizedSubdomain = useMemo(() => data.store.subdomain.trim().toLowerCase(), [data.store.subdomain])
 
   if (loading) {
@@ -548,14 +616,18 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
       <section className="store-wizard-shell" style={cardStyle}>
         <div className="store-wizard-success-icon" aria-hidden="true">✓</div>
         <p className="store-wizard-kicker">Application received</p>
-        <h2>{applicationStatus === 'approved' ? 'Application approved: finish verification to go live' : 'Your store is being reviewed'}</h2>
+        <h2>{applicationStatus === 'business_verified'
+          ? 'Your store is live and Business verified'
+          : applicationStatus === 'approved' ? 'Application approved: finish verification to go live' : 'Your store is being reviewed'}</h2>
         <p className="store-wizard-description">
-          {applicationStatus === 'approved'
+          {applicationStatus === 'business_verified'
+            ? 'Your store is live on MarketSpace and displays the Business verified badge.'
+            : applicationStatus === 'approved'
             ? 'Your store will not be hosted until you finish business verification. Open your seller dashboard and complete the three steps: business document, video call and endorsement.'
             : 'We will email you when the review is complete. You can safely leave this page.'}
         </p>
         <button type="button" className="secondary-btn" onClick={onCancel}>
-          {applicationStatus === 'approved' ? 'Go to my dashboard' : 'Back to profile'}
+          {applicationStatus === 'approved' || applicationStatus === 'business_verified' ? 'Go to my dashboard' : 'Back to profile'}
         </button>
       </section>
     )
@@ -584,7 +656,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
       </ol>
 
       <div className="store-wizard-step-heading">
-        <span>STEP {step} OF 6</span>
+        <span>STEP {step} OF 7</span>
         <h3>{STEP_TITLES[step - 1]}</h3>
       </div>
 
@@ -755,6 +827,76 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
       )}
 
       {step === 5 && (
+        <div className="store-wizard-fields">
+          <p className="store-wizard-description">
+            A moderator will arrange a short video call to finish verification. Your store goes live once all checks pass.
+          </p>
+          <label>Business document type
+            <select
+              value={data.business.docType}
+              onChange={event => update('business', { docType: event.target.value as BusinessDocumentType })}
+            >
+              {BUSINESS_DOCUMENT_TYPES.map(type => (
+                <option key={type} value={type}>{BUSINESS_DOCUMENT_LABELS[type]}</option>
+              ))}
+            </select>
+          </label>
+          <label>Document number
+            <input
+              value={data.business.docNumber}
+              onChange={event => update('business', { docNumber: event.target.value })}
+              maxLength={40}
+              autoComplete="off"
+              required
+            />
+          </label>
+          <label className="store-wizard-upload">
+            <span>Business document photo</span>
+            <small>{data.business.filePath ? 'Private image uploaded' : 'JPEG, PNG, or WebP · max 8 MB · EXIF removed'}</small>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={event => void uploadBusinessImage(event, 'document')}
+            />
+          </label>
+          <label>Endorser name
+            <input
+              value={data.business.endorserName}
+              onChange={event => update('business', { endorserName: event.target.value })}
+              maxLength={100}
+              required
+            />
+          </label>
+          <label>Endorser role <span className="store-wizard-help">For example Iringa Mall management</span>
+            <input
+              value={data.business.endorserRole}
+              onChange={event => update('business', { endorserRole: event.target.value })}
+              maxLength={100}
+              required
+            />
+          </label>
+          <label>Endorser phone
+            <input
+              type="tel"
+              value={data.business.endorserPhone}
+              onChange={event => update('business', { endorserPhone: event.target.value.replace(/[^0-9+ ]/g, '') })}
+              maxLength={16}
+              required
+            />
+          </label>
+          <label className="store-wizard-upload">
+            <span>Endorsement letter photo</span>
+            <small>{data.business.letterPath ? 'Private image uploaded' : 'JPEG, PNG, or WebP · max 8 MB · EXIF removed'}</small>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={event => void uploadBusinessImage(event, 'endorsement')}
+            />
+          </label>
+        </div>
+      )}
+
+      {step === 6 && (
         <div className="store-wizard-fields store-wizard-policy-list">
           <section className="store-wizard-terms">
             <h4>MarketSpace seller terms · Version {termsDocument?.version ?? 'unavailable'}</h4>
@@ -786,7 +928,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         </div>
       )}
 
-      {step === 6 && (
+      {step === 7 && (
         <div className="store-wizard-review">
           <p>Check your details before sending the application. Your store remains private until reviewed.</p>
           <dl>
@@ -795,6 +937,8 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
             <dt>Category & type</dt><dd>{data.store.category} · {data.store.type.replace('_', ' ')}</dd>
             <dt>Owner</dt><dd>{data.identity.legalName || 'Not provided'} · ID and selfie uploaded</dd>
             <dt>Location verification</dt><dd>{data.location.verificationMethod === 'photo' ? (data.location.proofPath ? 'Photo submitted for admin review' : 'Photo required') : 'Video call requested'}</dd>
+            <dt>Business document</dt><dd>{BUSINESS_DOCUMENT_LABELS[data.business.docType]} · {data.business.docNumber || 'Not provided'} · {data.business.filePath ? 'Photo uploaded' : 'Photo missing'}</dd>
+            <dt>Endorsement</dt><dd>{data.business.endorserName || 'Name missing'} · {data.business.endorserRole || 'Role missing'} · {data.business.endorserPhone || 'Phone missing'} · {data.business.letterPath ? 'Letter uploaded' : 'Letter missing'}</dd>
           </dl>
           {data.policies.storePolicies.length > 0 && (
             <section aria-label="Your store policies">
@@ -805,7 +949,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
             </section>
           )}
           {TURNSTILE_SITE_KEY && <TurnstileCaptcha key={captchaGeneration} onToken={receiveCaptchaToken} />}
-          <p className="store-wizard-help">Your application will be reviewed before the store is made public.</p>
+          <p className="store-wizard-help">Your application and evidence will be reviewed together. Your store goes live once all checks pass.</p>
           {rejectionReason && <p className="store-wizard-help">Previous reviewer feedback: {rejectionReason}</p>}
         </div>
       )}
@@ -815,7 +959,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
           Back
         </button>
         <span>{saving ? 'Saving securely…' : 'Progress saves as you continue'}</span>
-        {step < 6 ? (
+        {step < 7 ? (
           <button type="button" className="primary-btn" onClick={() => void validateStep()} disabled={saving || logoUploading}>
             Save & continue
           </button>

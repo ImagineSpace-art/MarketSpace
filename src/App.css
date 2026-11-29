@@ -5887,6 +5887,22 @@ select:disabled {
         margin-bottom: 14px !important;
     }
 
+    .shop-category-rail {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .shop-category-track {
+        animation: none;
+    }
+
+    .shop-category-track-group[aria-hidden="true"],
+    .shop-category-track-cycle[aria-hidden="true"] {
+        display: none;
+    }
+
     .shop-category-track-group,
     .shop-category-track-cycle {
         gap: 12px;
@@ -5898,6 +5914,7 @@ select:disabled {
 
     .shop-category-card {
         flex-basis: clamp(140px, 42vw, 190px);
+        scroll-snap-align: start;
     }
 
     .shop-category-image {

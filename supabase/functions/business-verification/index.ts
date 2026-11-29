@@ -167,6 +167,7 @@ async function getStatus(context: Context) {
       approved: store.status === 'approved' || store.status === 'awaiting_verification',
       live: store.status === 'approved',
       awaitingVerification: store.status === 'awaiting_verification',
+      pendingReview: store.status === 'pending_review',
       businessVerifiedAt: store.business_verified_at,
     },
     documents: documents.data || [],
@@ -401,6 +402,75 @@ async function loadQueue(context: Context, body: Json) {
   return respond({ stores: items })
 }
 
+async function loadStoreEvidence(context: Context, body: Json) {
+  if (!await isModerator(context)) return fail('You are not authorized to review business verification.', 403)
+  const storeId = getString(body.storeId)
+  if (!UUID_PATTERN.test(storeId)) return fail('Choose a valid store.')
+
+  const { data: store, error: storeError } = await context.admin
+    .from('stores')
+    .select('id, user_id, shop_name, subdomain, status, business_verified_at')
+    .eq('id', storeId)
+    .maybeSingle()
+  if (storeError || !store) return fail('Store evidence could not be loaded.', 404)
+
+  const [documents, videoChecks, endorsements] = await Promise.all([
+    context.admin.from('store_business_documents').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(5),
+    context.admin.from('store_video_checks').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(3),
+    context.admin.from('store_endorsements').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(5),
+  ])
+  if (documents.error || videoChecks.error || endorsements.error) {
+    throw new Error('Business verification evidence could not be loaded.')
+  }
+
+  return respond({
+    store: {
+      store_id: store.id,
+      shop_name: store.shop_name,
+      subdomain: store.subdomain,
+      store_status: store.status,
+      business_verified_at: store.business_verified_at,
+      is_own_store: store.user_id === context.userId,
+    },
+    can_grant: canGrantBusinessVerification({
+      documents: documents.data || [],
+      videoChecks: videoChecks.data || [],
+      endorsements: endorsements.data || [],
+    }),
+    documents: await Promise.all((documents.data || []).map(async row => ({
+      id: row.id,
+      doc_type: row.doc_type,
+      doc_number: row.doc_number,
+      status: row.status,
+      reason: row.reason,
+      checked_against_source: row.checked_against_source,
+      created_at: row.created_at,
+      file_url: row.status === 'pending' || row.status === 'verified' ? await signedUrl(context, row.file_path) : null,
+    }))),
+    video_checks: (videoChecks.data || []).map(row => ({
+      id: row.id,
+      status: row.status,
+      challenge_code: row.challenge_code,
+      code_expires_at: row.code_expires_at,
+      originals_seen: row.originals_seen,
+      shop_shown: row.shop_shown,
+      code_matched: row.code_matched,
+      notes: row.notes,
+      created_at: row.created_at,
+    })),
+    endorsements: await Promise.all((endorsements.data || []).map(async row => ({
+      id: row.id,
+      endorser_name: row.endorser_name,
+      endorser_role: row.endorser_role,
+      endorser_phone: row.endorser_phone,
+      status: row.status,
+      notes: row.notes,
+      created_at: row.created_at,
+      letter_url: row.status === 'pending' || row.status === 'confirmed' ? await signedUrl(context, row.letter_path) : null,
+    }))),
+  })
+}
+
 async function moderate(context: Context, action: string, body: Json) {
   if (!await isModerator(context)) return fail('You are not authorized to review business verification.', 403)
 
@@ -508,6 +578,7 @@ Deno.serve(async (request: Request) => {
     if (action === 'submit_document') return await submitDocument(context, body)
     if (action === 'submit_endorsement') return await submitEndorsement(context, body)
     if (action === 'queue') return await loadQueue(context, body)
+    if (action === 'store_evidence') return await loadStoreEvidence(context, body)
     return await moderate(context, action, body)
   } catch (error) {
     console.error('Business verification request failed:', error)
