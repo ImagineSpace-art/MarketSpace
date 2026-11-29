@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import PhoneInput from '../components/PhoneInput'
+import { isValidPhone, toFullPhone } from '../utils/inputValidation'
 import { supabase } from '../lib/supabaseClient'
 import { uploadImageToSupabase } from '../features/marketplace/ImageUploader'
 import { TurnstileCaptcha } from '../components/TurnstileCaptcha'
@@ -142,11 +144,7 @@ const cardStyle = {
 }
 
 function normalizeZambianPhone(value: string) {
-  const digits = value.replace(/[^\d+]/g, '')
-  if (digits.startsWith('+')) return digits
-  if (digits.startsWith('260')) return `+${digits}`
-  if (digits.startsWith('0')) return `+260${digits.slice(1)}`
-  return `+260${digits}`
+  return toFullPhone(value)
 }
 
 function sanitizePersonName(value: string) {
@@ -171,9 +169,15 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [phone, setPhone] = useState('')
+  const [supportKind, setSupportKind] = useState<'email' | 'phone'>('email')
   const [otp, setOtp] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [phoneVerified, setPhoneVerified] = useState(false)
+
+  // A restored draft that saved a phone number as the support contact shows the phone field.
+  useEffect(() => {
+    if (data.store.supportContact.startsWith('+')) setSupportKind('phone')
+  }, [data.store.supportContact])
   const [emailVerified, setEmailVerified] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaGeneration, setCaptchaGeneration] = useState(0)
@@ -367,8 +371,8 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
       return
     }
     const normalized = normalizeZambianPhone(phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(normalized)) {
-      setError('Enter a valid phone number in international format, such as +260971234567.')
+    if (!isValidPhone(normalized)) {
+      setError('Enter your phone number as +260 followed by 9 digits, not starting with 0, such as +260970123456.')
       return
     }
     setSaving(true)
@@ -518,9 +522,8 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         if (!valid) return
         if (data.store.name.trim().length < 2) throw new Error('Store name must contain at least two characters.')
         if (data.store.description.trim().length < 20) throw new Error('Add a description of at least 20 characters.')
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.store.supportContact.trim()) &&
-          !/^\+?[0-9 ()-]{8,20}$/.test(data.store.supportContact.trim())) {
-          throw new Error('Enter a valid support email address or phone number.')
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.store.supportContact.trim()) && !isValidPhone(data.store.supportContact)) {
+          throw new Error('Enter a valid support email address, or a phone number as +260 followed by 9 digits.')
         }
         await saveDraft(3)
       } else if (step === 4) {
@@ -542,7 +545,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         if (!data.business.filePath) throw new Error('Upload a clear photo of your business document.')
         if (!isValidPersonOrRole(data.business.endorserName)) throw new Error('Enter the endorser’s full name.')
         if (!isValidPersonOrRole(data.business.endorserRole)) throw new Error('Enter the endorser’s role, for example Iringa Mall management.')
-        if (!isValidEndorserPhone(data.business.endorserPhone)) throw new Error('Enter a phone number with 9 to 15 digits.')
+        if (!isValidEndorserPhone(data.business.endorserPhone)) throw new Error('Enter the endorser phone number as +260 followed by 9 digits, not starting with 0.')
         if (!data.business.letterPath) throw new Error('Upload a photo of the signed endorsement letter.')
         await saveDraft(5)
       } else if (step === 6) {
@@ -680,13 +683,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
           {PHONE_OTP_REQUIRED ? (
             <>
               <label>Phone number for OTP
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="+260 971 234 567"
-                  autoComplete="tel"
-                />
+                <PhoneInput value={phone} onChange={setPhone} required />
               </label>
               {phoneVerified ? (
                 <div className="store-wizard-verification verified">Phone number verified by Supabase Auth</div>
@@ -778,7 +775,18 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
             {logoUploading && <small>Uploading logo…</small>}
             {data.store.logo && <img src={data.store.logo} alt="Store logo preview" style={{ width: 76, height: 76, objectFit: 'cover', borderRadius: 12 }} />}
           </label>
-          <label>Customer support email or phone<input value={data.store.supportContact} onChange={(event) => update('store', { supportContact: event.target.value })} /></label>
+          <label>Customer support contact
+            <select value={supportKind} onChange={(event) => {
+              setSupportKind(event.target.value === 'phone' ? 'phone' : 'email')
+              update('store', { supportContact: '' })
+            }}>
+              <option value="email">Email address</option>
+              <option value="phone">Phone number</option>
+            </select>
+          </label>
+          {supportKind === 'phone'
+            ? <label>Customer support phone<PhoneInput value={data.store.supportContact} onChange={supportContact => update('store', { supportContact })} required /></label>
+            : <label>Customer support email<input type="email" value={data.store.supportContact} maxLength={254} onChange={(event) => update('store', { supportContact: event.target.value })} /></label>}
           <label>Business registration number <span className="store-wizard-optional">Optional</span>
             <input value={data.store.businessRegistrationNumber} onChange={(event) => update('store', { businessRegistrationNumber: event.target.value })} />
           </label>
@@ -873,13 +881,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
             />
           </label>
           <label>Endorser phone
-            <input
-              type="tel"
-              value={data.business.endorserPhone}
-              onChange={event => update('business', { endorserPhone: event.target.value.replace(/[^0-9+ ]/g, '') })}
-              maxLength={16}
-              required
-            />
+            <PhoneInput value={data.business.endorserPhone} onChange={endorserPhone => update('business', { endorserPhone })} required />
           </label>
           <label className="store-wizard-upload">
             <span>Endorsement letter photo</span>

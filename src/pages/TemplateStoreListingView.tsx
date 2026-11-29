@@ -4,6 +4,8 @@ import { formatZMWPrice } from '../utils/formatPrice'
 import { formatServicePriceUnit } from '../features/marketplace/serviceListings'
 import { getMarketplaceLocationName } from '../features/marketplace/storeLocations'
 import './TemplateStoreListingView.css'
+import PhoneInput from '../components/PhoneInput'
+import { isValidPhone } from '../utils/inputValidation'
 
 interface Props {
   templateId: 'boutique-grid' | 'storefront-landing'
@@ -51,8 +53,8 @@ export function TemplateStoreListingView({ templateId, listing, shop, storeListi
 
   const inquiry = () => {
     setFormError('')
-    if (!phone.trim()) {
-      setFormError('Enter your phone number so the store can contact you.')
+    if (!isValidPhone(phone)) {
+      setFormError('Enter your phone number as +260 followed by 9 digits, not starting with 0.')
       return
     }
     if (!isService && listing.available_colors?.length && selectedColors.length === 0) {
@@ -170,7 +172,7 @@ export function TemplateStoreListingView({ templateId, listing, shop, storeListi
               )}
               <label className="template-product-field">
                 Your phone number <span>(required)</span>
-                <input type="tel" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} placeholder="e.g. +260 977 123456" />
+                <PhoneInput value={phone} onChange={setPhone} required />
               </label>
               <label className="template-product-field">
                 Message {isService ? 'for the provider' : 'for the seller'} <span>(optional)</span>

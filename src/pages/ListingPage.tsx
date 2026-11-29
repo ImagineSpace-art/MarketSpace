@@ -11,6 +11,8 @@ import { formatServicePriceUnit, SERVICE_PRICE_UNITS, type ServicePriceUnit } fr
 import { getMarketplaceLocationName } from '../features/marketplace/storeLocations'
 import { DestructiveActionDialog } from '../components/DestructiveActionDialog'
 import { getStoreUrl } from '../utils/storeUrl'
+import PhoneInput from '../components/PhoneInput'
+import { isValidPhone } from '../utils/inputValidation'
 
 type ListingDetailPageProps = {
   selectedListing: Listing | null
@@ -124,8 +126,8 @@ export function ListingDetailPage({
       return
     }
 
-    if (!phone.trim()) {
-      setFormError('Please provide your mobile phone number so the seller can reach you.')
+    if (!isValidPhone(phone)) {
+      setFormError('Enter your phone number as +260 followed by 9 digits, not starting with 0.')
       return
     }
 
@@ -544,15 +546,13 @@ export function ListingDetailPage({
             <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text)' }}>
               Your Phone Number <span style={{ color: '#ef4444' }}>*</span>
             </span>
-            <input
-              type="tel"
-              placeholder="e.g. +260977123456"
+            <PhoneInput
               value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value)
+              onChange={(value) => {
+                setPhone(value)
                 setFormError('')
               }}
-              style={undefined}
+              required
             />
           </label>
 
@@ -1020,8 +1020,8 @@ export function ListingFormPage({
       setErrorText('Descriptions must be 5,000 characters or fewer.')
       return
     }
-    if (listingKind !== 'service' && sellerPhone.replace(/\D/g, '').length < 8) {
-      setErrorText('Enter a valid contact phone number with at least 8 digits.')
+    if (listingKind !== 'service' && !isValidPhone(sellerPhone)) {
+      setErrorText('Enter the contact phone number as +260 followed by 9 digits, not starting with 0.')
       return
     }
     if (listingKind !== 'service' && stockType === 'in_stock' &&
@@ -1512,15 +1512,11 @@ export function ListingFormPage({
             <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text)' }}>
               Seller Contact Phone Number <span style={{ color: '#ef4444' }}>*</span>
             </label>
-            <input
-              type="tel"
+            <PhoneInput
               value={sellerPhone}
-              onChange={(e) => setSellerPhone(e.target.value.slice(0, 24))}
-              placeholder="e.g. +260 97 1234567"
-              maxLength={24}
-              inputMode="tel"
+              onChange={setSellerPhone}
               required
-              style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: '0.92rem' }}
+              style={{ padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: '0.92rem' }}
             />
           </div>}
 

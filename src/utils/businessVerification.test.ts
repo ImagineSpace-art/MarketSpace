@@ -30,11 +30,12 @@ describe('business document validation', () => {
 })
 
 describe('endorser details', () => {
-  it('validates phone numbers like the database check', () => {
-    expect(isValidEndorserPhone('0977123456')).toBe(true)
-    expect(isValidEndorserPhone('+260 977 123 456')).toBe(true)
+  it('accepts only +260 and nine digits not starting with 0', () => {
+    expect(isValidEndorserPhone('+260977123456')).toBe(true)
+    expect(isValidEndorserPhone('0977123456')).toBe(false)
+    expect(isValidEndorserPhone('+260 977 123 456')).toBe(false)
+    expect(isValidEndorserPhone('+260077123456')).toBe(false)
     expect(isValidEndorserPhone('12345')).toBe(false)
-    expect(isValidEndorserPhone('0977-123-456')).toBe(false)
   })
 
   it('requires a real name and role', () => {
@@ -66,7 +67,7 @@ describe('application business evidence validation', () => {
     filePath: `${USER}/business/document/lease.jpg`,
     endorserName: 'Iringa Mall Management',
     endorserRole: 'Property manager',
-    endorserPhone: '+260 977 123 456',
+    endorserPhone: '+260977123456',
     letterPath: `${USER}/business/endorsement/letter.jpg`,
   }
 

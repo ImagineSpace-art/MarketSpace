@@ -142,8 +142,8 @@ export function validateStoreTemplateContent(
         continue
       }
     }
-    if (slot.type === 'phone' && value && !/^\+?[0-9][0-9 ()-]{6,18}$/.test(value)) {
-      errors.push(`${key} must be a phone number, not a URL.`)
+    if (slot.type === 'phone' && value && !/^\+260[1-9][0-9]{8}$/.test(value)) {
+      errors.push(`${key} must be a phone number as +260 followed by 9 digits.`)
       continue
     }
     if (slot.type === 'color' && value && !STORE_ACCENT_PALETTE.includes(value as (typeof STORE_ACCENT_PALETTE)[number])) {

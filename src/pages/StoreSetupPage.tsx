@@ -6,6 +6,8 @@ import { getFunctionErrorMessage } from '../utils/functionError'
 import { StorePoliciesEditor } from '../components/StorePoliciesEditor'
 import { normalizeStorePolicies, validateStorePolicies } from '../utils/storePolicies'
 import { getStoreTemplateImageUrl } from '../features/store-templates/storeTemplateAssets'
+import PhoneInput from '../components/PhoneInput'
+import { isValidPhone } from '../utils/inputValidation'
 
 // ---------------- STORE SETUP PAGE ----------------
 type StoreSetupPageProps = {
@@ -56,12 +58,8 @@ export function StoreSetupPage({ userId, businessProfile, onSave, onCancel }: St
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         setFormError('')
-        const validPhone = (value: string) => {
-            const digits = value.replace(/\D/g, '')
-            return /^[+0-9 ()-]+$/.test(value) && digits.length >= 8 && digits.length <= 15
-        }
-        if (supportPhone.trim() && !validPhone(supportPhone.trim())) {
-            setFormError('Enter a valid customer care phone number.')
+        if (supportPhone.trim() && !isValidPhone(supportPhone)) {
+            setFormError('Enter the customer care phone number as +260 followed by 9 digits, not starting with 0.')
             return
         }
         if (supportEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim())) {
@@ -250,7 +248,7 @@ export function StoreSetupPage({ userId, businessProfile, onSave, onCancel }: St
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
                         <input value={workingHours} onChange={(e) => setWorkingHours(e.target.value)} placeholder="Business Working Hours (e.g. Mon-Sat: 08:00 - 18:00)" style={{ padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
                         <StorePoliciesEditor policies={policies} onChange={setPolicies} />
-                        <input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value.slice(0, 24))} type="tel" inputMode="tel" maxLength={24} placeholder="Customer Care Direct Phone" style={{ padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
+                        <PhoneInput value={supportPhone} onChange={setSupportPhone} ariaLabel="Customer care phone, nine digits after +260" style={{ padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
                         <input value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} type="email" maxLength={254} placeholder="Customer Support Email" style={{ padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
                     </div>
                 </div>

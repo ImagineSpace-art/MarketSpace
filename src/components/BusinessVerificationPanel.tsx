@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import PhoneInput from './PhoneInput'
 import { supabase } from '../lib/supabaseClient'
 import { getFunctionErrorMessage } from '../utils/functionError'
 import { uploadBusinessEvidence } from '../utils/businessEvidenceUpload'
@@ -349,14 +350,7 @@ export function BusinessVerificationPanel() {
             </label>
             <label style={{ display: 'grid', gap: '6px' }}>
               Their phone number
-              <input
-                type="tel"
-                value={endorserPhone}
-                onChange={event => setEndorserPhone(event.target.value.replace(/[^0-9+ ]/g, ''))}
-                maxLength={16}
-                required
-                style={inputStyle}
-              />
+              <PhoneInput value={endorserPhone} onChange={setEndorserPhone} required style={inputStyle} />
             </label>
             <label style={{ display: 'grid', gap: '6px' }}>
               Photo of the signed letter

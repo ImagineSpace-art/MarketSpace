@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { cleanText, isTextWithin, isValidPhone } from './inputValidation'
+import { cleanText, isTextWithin, isValidPhone, localPhoneDigits, toFullPhone } from './inputValidation'
 
 describe('inputValidation', () => {
-  it('accepts normal phone formats', () => {
-    expect(isValidPhone('0971234567')).toBe(true)
-    expect(isValidPhone('+260 97 1234567')).toBe(true)
+  it('accepts +260 and nine digits that do not start with 0', () => {
+    expect(isValidPhone('+260970123456')).toBe(true)
   })
-  it('rejects letters and short numbers', () => {
-    expect(isValidPhone('abc123456789')).toBe(false)
-    expect(isValidPhone('12345')).toBe(false)
+  it('rejects numbers that are short, long, local-format or start with 0 after +260', () => {
+    for (const value of ['0971234567', '+26097012345', '+2609701234567', '+260070123456', 'abc', '']) {
+      expect(isValidPhone(value)).toBe(false)
+    }
+  })
+  it('keeps only the nine digits and drops a leading 0', () => {
+    expect(localPhoneDigits('0970123456')).toBe('970123456')
+    expect(localPhoneDigits('+260 97 0123456')).toBe('970123456')
+    expect(localPhoneDigits('0')).toBe('')
+    expect(localPhoneDigits('97012345678')).toBe('970123456')
+  })
+  it('builds the full number', () => {
+    expect(toFullPhone('970123456')).toBe('+260970123456')
+    expect(toFullPhone('')).toBe('')
   })
   it('checks text length after trimming', () => {
     expect(isTextWithin('   ', 1, 10)).toBe(false)

@@ -107,8 +107,7 @@ function isEmail(value: string) {
 }
 
 function isPhone(value: string) {
-  const digits = value.replace(/\D/g, '')
-  return /^\+?[0-9 ()-]{8,20}$/.test(value) && digits.length >= 8 && digits.length <= 15
+  return /^\+260[1-9][0-9]{8}$/.test(value.trim())
 }
 
 function getStepData(data: Json, key: string) {
@@ -165,7 +164,7 @@ function validateDraftStep(step: number, data: Json, userId: string) {
     if (getString(store.description).length < 20) return 'Add a store description of at least 20 characters.'
     if (getString(store.type) !== 'physical') return 'During the pilot only physical stores inside the mall can be registered.'
     const supportContact = getString(store.supportContact)
-    if (!isEmail(supportContact) && !isPhone(supportContact)) return 'Enter a valid support email address or phone number.'
+    if (!isEmail(supportContact) && !isPhone(supportContact)) return 'Enter a valid support email address, or a phone number as +260 followed by 9 digits.'
   }
   if (step >= 4) {
     const store = getStepData(data, 'store')

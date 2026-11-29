@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LIMITS, isTextWithin, isValidPhone } from '../utils/inputValidation'
+import PhoneInput from './PhoneInput'
 
 export type CartItem = {
   id: number | string
@@ -49,7 +50,7 @@ export function CartDrawer({
       return
     }
     if (!isValidPhone(phoneNumber)) {
-      setCheckoutError('Enter a valid phone number, for example +260 97 1234567.')
+      setCheckoutError('Enter a phone number as +260 followed by 9 digits, not starting with 0.')
       return
     }
     setCheckoutError('')
@@ -479,15 +480,10 @@ export function CartDrawer({
                   <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, marginBottom: '6px' }}>
                     Contact Phone Number (for dispatch)
                   </label>
-                  <input
-                    type="tel"
-                    placeholder="e.g. +260 97 1234567"
+                  <PhoneInput
                     value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    onChange={setPhoneNumber}
                     required
-                    maxLength={20}
-                    pattern="\+?[0-9 ()\-]{9,20}"
-                    title="Enter a valid phone number, for example +260 97 1234567"
                     style={{
                       width: '100%',
                       padding: '10px 14px',

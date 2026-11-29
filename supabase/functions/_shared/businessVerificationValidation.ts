@@ -27,9 +27,9 @@ export function isValidDocumentNumber(value: string) {
   return /^[A-Za-z0-9][A-Za-z0-9 /._-]{2,39}$/.test(value.trim())
 }
 
-/** Matches the database check: optional +, then 9 to 15 digits or spaces. */
+/** +260 followed by exactly nine digits, the first of which is not 0. */
 export function isValidEndorserPhone(value: string) {
-  return /^\+?[0-9 ]{9,15}$/.test(value.trim())
+  return /^\+260[1-9][0-9]{8}$/.test(value.trim())
 }
 
 export function isValidPersonOrRole(value: string) {
@@ -70,7 +70,7 @@ export function validateBusinessApplicationEvidence(
   }
   if (!isValidPersonOrRole(asString(value.endorserName))) return 'Enter the endorser’s full name.'
   if (!isValidPersonOrRole(asString(value.endorserRole))) return 'Enter the endorser’s role, for example Iringa Mall management.'
-  if (!isValidEndorserPhone(asString(value.endorserPhone))) return 'Enter a phone number with 9 to 15 digits.'
+  if (!isValidEndorserPhone(asString(value.endorserPhone))) return 'Enter a phone number as +260 followed by 9 digits, not starting with 0.'
   if (!validateBusinessEvidencePath(asString(value.letterPath), userId, 'endorsement')) {
     return 'Upload the endorsement letter photo to your private verification folder.'
   }

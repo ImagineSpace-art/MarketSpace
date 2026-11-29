@@ -6,6 +6,7 @@ import { getTemplateChangeAvailableAt } from '../features/store-templates/templa
 import { BoutiqueGridTemplate } from './BoutiqueGridTemplate'
 import { StorefrontLandingTemplate } from './StorefrontLandingTemplate'
 import './StoreTemplates.css'
+import PhoneInput from '../components/PhoneInput'
 
 type Props = {
   businessProfile: BusinessProfile
@@ -174,11 +175,13 @@ export function StoreTemplateEditor({ businessProfile, myListings, onSave, onClo
         <span>{label}{slot.maxLength ? ` · ${slot.maxLength} characters max` : ''}</span>
         {slotId === 'aboutText' ? (
           <textarea {...inputProps} rows={5} />
+        ) : slot.type === 'phone' ? (
+          <PhoneInput value={value} onChange={next => updateValue(slotId, next)} />
         ) : (
           <input
             {...inputProps}
             type={slot.type === 'link' ? 'url' : 'text'}
-            placeholder={slot.type === 'link' ? 'https://…' : slot.type === 'phone' ? '+260…' : ''}
+            placeholder={slot.type === 'link' ? 'https://…' : ''}
           />
         )}
       </label>
