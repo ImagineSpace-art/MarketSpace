@@ -8,6 +8,7 @@ import { ListingDetailPage, ListingFormPage } from './pages/ListingPage'
 import { SavedItemsPage } from './pages/SavedNotificationsPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { AuthPage } from './pages/AuthenticationPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { StoreViewPage } from './pages/StoreViewPage'
 import { StoresPage } from './pages/StoresPage'
 import { SearchPage } from './pages/SearchPage'
@@ -1008,6 +1009,7 @@ export function AppContent() {
               />
             }
           />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/onboarding" element={<Navigate to="/profile/business-setup" replace />} />
           <Route path="/auth" element={<Navigate to="/login" replace />} />
           <Route

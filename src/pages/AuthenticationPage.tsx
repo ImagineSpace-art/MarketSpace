@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { validatePassword } from '../utils/passwordValidation'
+import { supabase } from '../lib/supabaseClient'
 import { TurnstileCaptcha } from '../components/TurnstileCaptcha'
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
@@ -56,6 +57,8 @@ export function AuthPage({
   const [forgotModalOpen, setForgotModalOpen] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotSent, setForgotSent] = useState(false)
+  const [forgotBusy, setForgotBusy] = useState(false)
+  const [forgotError, setForgotError] = useState('')
   const [socialMessage, setSocialMessage] = useState('')
   const [captchaToken, setCaptchaToken] = useState('')
   const receiveCaptchaToken = useCallback((token: string) => setCaptchaToken(token), [])
@@ -102,15 +105,29 @@ export function AuthPage({
     setTimeout(() => setSocialMessage(''), 4000)
   }
 
-  const handleForgotSubmit = (e: FormEvent) => {
+  const handleForgotSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!forgotEmail) return
+    const email = forgotEmail.trim()
+    if (!email || forgotBusy) return
+    setForgotError('')
+    setForgotBusy(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    setForgotBusy(false)
+    if (error) {
+      setForgotError(error.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'The reset email could not be sent. Please try again.')
+      return
+    }
+    // The same message is shown whether or not the address has an account.
     setForgotSent(true)
-    setTimeout(() => {
-      setForgotSent(false)
-      setForgotModalOpen(false)
-      setForgotEmail('')
-    }, 2800)
+  }
+
+  const closeForgotModal = () => {
+    setForgotModalOpen(false)
+    setForgotSent(false)
+    setForgotError('')
+    setForgotEmail('')
   }
 
   if (isSignedIn) {
@@ -960,7 +977,7 @@ export function AuthPage({
             zIndex: 1000,
             padding: '16px',
           }}
-          onClick={() => setForgotModalOpen(false)}
+          onClick={closeForgotModal}
         >
           <div
             style={{
@@ -983,7 +1000,7 @@ export function AuthPage({
 
             {forgotSent ? (
               <div style={{ background: '#dcfce7', color: '#15803d', padding: '12px', borderRadius: '12px', fontSize: '0.88rem', fontWeight: 600, textAlign: 'center' }}>
-                ✓ Recovery link sent! Please check your inbox.
+                ✓ If that address has a MarketSpace account, a reset link is on its way. Check your inbox and spam folder. The link expires after a short time.
               </div>
             ) : (
               <form onSubmit={handleForgotSubmit}>
@@ -999,10 +1016,11 @@ export function AuthPage({
                     required
                   />
                 </div>
+                {forgotError && <p role="alert" style={{ color: '#dc2626', fontSize: '0.84rem', margin: '0 0 12px' }}>{forgotError}</p>}
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <button
                     type="button"
-                    onClick={() => setForgotModalOpen(false)}
+                    onClick={closeForgotModal}
                     style={{
                       flex: 1,
                       height: '42px',
@@ -1029,7 +1047,7 @@ export function AuthPage({
                       cursor: 'pointer',
                     }}
                   >
-                    Send Link
+                    {forgotBusy ? 'Sending…' : 'Send Link'}
                   </button>
                 </div>
               </form>
