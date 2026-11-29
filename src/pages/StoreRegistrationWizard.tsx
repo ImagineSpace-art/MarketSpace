@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { uploadImageToSupabase } from '../features/marketplace/ImageUploader'
 import { TurnstileCaptcha } from '../components/TurnstileCaptcha'
-import { isAtLeast18, isValidZambianNrc, validateOptionalMapCoordinates } from '../../supabase/functions/_shared/storeRegistrationValidation'
+import { isAtLeast18, isValidZambianNrc } from '../../supabase/functions/_shared/storeRegistrationValidation'
 import { getFunctionErrorMessage } from '../utils/functionError'
 import { makeMetadataFreeImage } from '../features/marketplace/metadataFreeImage'
 import './StoreRegistrationWizard.css'
@@ -176,13 +176,11 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
   const [identityNumber, setIdentityNumber] = useState('')
   const [subdomainState, setSubdomainState] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle')
   const [logoUploading, setLogoUploading] = useState(false)
-  const [searchingLocation, setSearchingLocation] = useState(false)
   const [applicationStatus, setApplicationStatus] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
   const [email, setEmail] = useState('')
   const [termsDocument, setTermsDocument] = useState<{ version: number; content: string } | null>(null)
   const [termsError, setTermsError] = useState('')
-  const lastMapRequest = useRef(0)
 
   const update = useCallback(<K extends keyof RegistrationData>(
     section: K,
@@ -459,31 +457,6 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
     }
   }
 
-  const searchAddress = async () => {
-    setError('')
-    const address = PILOT_MALL
-    if (searchingLocation) return
-    setSearchingLocation(true)
-    try {
-      const wait = Math.max(0, 1100 - (Date.now() - lastMapRequest.current))
-      if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait))
-      lastMapRequest.current = Date.now()
-      const url = new URL('https://nominatim.openstreetmap.org/search')
-      url.searchParams.set('format', 'jsonv2')
-      url.searchParams.set('limit', '1')
-      url.searchParams.set('q', address)
-      const response = await fetch(url, { headers: { Accept: 'application/json' } })
-      if (!response.ok) throw new Error(`Map search failed (${response.status}).`)
-      const results = await response.json() as Array<{ lat: string; lon: string }>
-      if (!results.length) throw new Error('No matching map location was found. You can continue without a map pin.')
-      update('location', { latitude: results[0].lat, longitude: results[0].lon })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not find this address on the map.')
-    } finally {
-      setSearchingLocation(false)
-    }
-  }
-
   const uploadStoreLogo = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -533,8 +506,6 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         if (!data.location.marketplaceLocation.trim()) throw new Error('Select the marketplace location for your store.')
         if (data.store.type === 'physical') {
           if (!isValidUnitNumber(data.location.streetAddress)) throw new Error('Enter your shop or unit number, for example A12, G-07 or Shop 14B.')
-          const coordinateError = validateOptionalMapCoordinates(data.location.latitude, data.location.longitude)
-          if (coordinateError) throw new Error(coordinateError)
         } else if (data.store.type === 'online_delivery' && !data.location.deliveryAreas.trim()) {
           throw new Error('List the areas this store delivers to.')
         } else if (data.store.type === 'meetup_only' && !data.location.safeMeetupLocations.trim()) {
@@ -805,17 +776,6 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
           {data.store.type === 'physical' ? (
             <>
               <label>Shop or unit number<input value={data.location.streetAddress} onChange={(event) => update('location', { streetAddress: event.target.value })} maxLength={20} placeholder="e.g. A12, G-07, Shop 14B" required /></label>
-              <details className="store-wizard-map-pin">
-                <summary>Optional map pin <span>Not required for location verification</span></summary>
-                <p className="store-wizard-help">You can search the mall to suggest a map pin. This is for map display only; it does not verify your location.</p>
-                <button type="button" className="secondary-btn" disabled={searchingLocation} onClick={() => void searchAddress()}>
-                  {searchingLocation ? 'Searching map…' : 'Find map pin from address'}
-                </button>
-                <div className="store-wizard-inline">
-                  <label>Map latitude<input value={data.location.latitude} onChange={(event) => update('location', { latitude: event.target.value })} inputMode="decimal" /></label>
-                  <label>Map longitude<input value={data.location.longitude} onChange={(event) => update('location', { longitude: event.target.value })} inputMode="decimal" /></label>
-                </div>
-              </details>
               <label>Opening hours<input value={data.location.openingHours} onChange={(event) => update('location', { openingHours: event.target.value })} placeholder="Mon–Sat, 08:00–18:00" /></label>
             </>
           ) : (
