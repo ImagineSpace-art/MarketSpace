@@ -476,7 +476,7 @@
 
 .boutique-footer-main {
   display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(140px, 0.7fr));
+  grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(140px, 0.7fr));
   gap: 36px;
   width: min(1440px, 100%);
   margin: 0 auto;
@@ -1219,6 +1219,7 @@
 }
 .boutique-catalog-banner::after { content: ''; position: absolute; inset: 0; background: rgba(20, 20, 18, .18); }
 .boutique-catalog-title { position: relative; z-index: 2; margin: 0; text-align: center; }
+.boutique-catalog-title p { margin: 10px 0 0; color: rgba(255,255,255,.88); font-family: Inter, system-ui, sans-serif; font-size: .9rem; }
 .boutique-catalog-title h1 { margin: 0; color: #fff; font-size: clamp(2.6rem, 5vw, 4.5rem); font-weight: 400; }
 .boutique-catalog-toolbar {
   display: grid;

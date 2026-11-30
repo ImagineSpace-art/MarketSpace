@@ -5,6 +5,7 @@ import { StoreReportControl } from '../components/StoreReportControl'
 import { StoreInfoPanel } from '../components/store-theme/StoreInfoPanel'
 import { StoreCartDrawer } from '../components/store-theme/StoreCartDrawer'
 import { getStoreTemplateImageUrl } from '../features/store-templates/storeTemplateAssets'
+import { PILOT_MALL } from '../features/marketplace/storeLocations'
 import { STORE_ACCENT_PALETTE } from '../features/store-templates/storeTemplateSchema'
 import {
   getBoutiqueGridDepartments,
@@ -104,20 +105,18 @@ export function BoutiqueGridTemplate({
   const hasCartableItems = listings.some(listing => listing.listing_type !== 'service')
 
   const departments = getBoutiqueGridDepartments(shop.collections || [], listings)
-  const visibleDepartments = departments.slice(0, 1)
+  const visibleDepartments = departments.slice(0, 3)
   const overflowDepartments = departments.slice(visibleDepartments.length)
-  const allCatalogListings = getBoutiqueGridListings(listings, selectedDepartment, sortOrder).slice(0, 40)
+  const allCatalogListings = getBoutiqueGridListings(listings, selectedDepartment, sortOrder)
   const catalogPageSize = 12
   const catalogPageCount = Math.max(1, Math.ceil(allCatalogListings.length / catalogPageSize))
   const catalogListings = allCatalogListings.slice((catalogPage - 1) * catalogPageSize, catalogPage * catalogPageSize)
 
-  const bannerImage = safeImageUrl(
-    preview ? content.bannerImage || shop.cover : shop.cover || content.bannerImage,
-    DEFAULT_BANNER_IMAGE,
-  )
-  const logoImage = shop.logo
-    ? safeImageUrl(shop.logo, DEFAULT_LOGO_IMAGE)
-    : safeImageUrl(content.logoImage, DEFAULT_LOGO_IMAGE)
+  // The image chosen in the template editor wins; the store's own cover and logo are the fallback.
+  const bannerImage = safeImageUrl(content.bannerImage || shop.cover, DEFAULT_BANNER_IMAGE)
+  const logoImage = safeImageUrl(content.logoImage || shop.logo, DEFAULT_LOGO_IMAGE)
+  const care = shop.customerCare || {}
+  const visitAddress = shop.address || PILOT_MALL
   const accent = content.accentColor || STORE_ACCENT_PALETTE[0]
   const announcement = preview ? content.announcementBar || shop.announcementBar : shop.announcementBar
   const averageRating = reviews.length
@@ -178,7 +177,8 @@ export function BoutiqueGridTemplate({
         {announcement && <div className="boutique-announcement">{announcement}</div>}
         <section className="boutique-hero boutique-catalog-banner" style={{ backgroundImage: `url("${bannerImage}")` }}>
           <div className="boutique-catalog-title">
-            <h1>{content.shopHeading || shop.shopName}</h1>
+            <h1>{content.bannerTitle || content.shopHeading || shop.shopName}</h1>
+            {content.bannerSubtitle && <p>{content.bannerSubtitle}</p>}
           </div>
           <div className="boutique-store-status">
             {shop.verifiedId && <span><span className="material-icons">verified</span> Identity verified</span>}
@@ -254,10 +254,10 @@ export function BoutiqueGridTemplate({
 
         <section id="boutique-about" className="boutique-about">
           <div>
-            <p className="boutique-kicker">A note from the shop</p>
-            <h2>Chosen with intention.</h2>
+            <p className="boutique-kicker">About us</p>
+            <h2>About {shop.shopName}</h2>
           </div>
-          <p>{content.aboutText || shop.description || 'We bring together practical finds and distinctive pieces, with thoughtful service from first question to delivery.'}</p>
+          <p>{content.aboutText || shop.description || `Welcome to ${shop.shopName}. Browse our items and message us with any questions.`}</p>
         </section>
 
         <section id="boutique-reviews" className="boutique-reviews">
@@ -349,12 +349,19 @@ export function BoutiqueGridTemplate({
             )}
           </div>
           <div className="boutique-footer-links">
-            <strong>Follow</strong>
-            {content.instagramUrl && <a href={content.instagramUrl} target="_blank" rel="noreferrer">Instagram</a>}
-            {content.facebookUrl && <a href={content.facebookUrl} target="_blank" rel="noreferrer">Facebook</a>}
-            {content.tiktokUrl && <a href={content.tiktokUrl} target="_blank" rel="noreferrer">TikTok</a>}
-            {!content.instagramUrl && !content.facebookUrl && !content.tiktokUrl && <span>Social links coming soon</span>}
+            <strong>Visit us</strong>
+            <span>{visitAddress}</span>
+            {care.hours && <span>Hours: {care.hours}</span>}
+            {care.phone && <a href={`tel:${care.phone.replace(/[^\d+]/g, '')}`}>{care.phone}</a>}
           </div>
+          {(content.instagramUrl || content.facebookUrl || content.tiktokUrl) && (
+            <div className="boutique-footer-links">
+              <strong>Follow</strong>
+              {content.instagramUrl && <a href={content.instagramUrl} target="_blank" rel="noreferrer">Instagram</a>}
+              {content.facebookUrl && <a href={content.facebookUrl} target="_blank" rel="noreferrer">Facebook</a>}
+              {content.tiktokUrl && <a href={content.tiktokUrl} target="_blank" rel="noreferrer">TikTok</a>}
+            </div>
+          )}
         </div>
         <div className="boutique-footer-bottom">
           <span>{shop.shopName}</span>
