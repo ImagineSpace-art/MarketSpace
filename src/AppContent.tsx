@@ -21,12 +21,11 @@ import { SettingsPage } from './pages/SettingsPage'
 import { AdminArea } from './pages/AdminArea'
 import type { Listing, Profile, BusinessProfile } from './types'
 import { isBestSeller, isNewArrival } from './utils/listingSections'
-import { getStoreSubdomain, getStoreUrl } from './utils/storeUrl'
+import { getMarketplaceRootUrl, getStoreSubdomain, getStoreUrl } from './utils/storeUrl'
 import { recordBoostEvent } from './utils/visibilityBoosts'
 import { supabase } from './lib/supabaseClient'
 import { SiteAnnouncementBar } from './components/SiteAnnouncementBar'
 import { StoreGuestInbox } from './features/store-messaging/StoreGuestInbox'
-import { StoreOwnerLoginPage, StoreOwnerOnboardingPage } from './features/store-messaging/StoreOwnerAccessPage'
 
 function SlowlyFlashingMarketSpaceTemplate({ message = 'Loading MarketSpace...' }: { message?: string }) {
   return (
@@ -416,28 +415,11 @@ export function AppContent() {
         {message ? <div className="status-banner">{message}</div> : null}
         <Routes>
           <Route path="/" element={<Navigate to={`/store/${encodeURIComponent(tenantStore.userId)}`} replace />} />
-          <Route path="/login" element={<Navigate to="/owner/login" replace />} />
-          <Route path="/signup" element={<Navigate to="/owner/login" replace />} />
+          <Route path="/login" element={<MarketplaceRedirect path="login" />} />
+          <Route path="/signup" element={<MarketplaceRedirect path="login" />} />
           <Route path={`/store/${encodeURIComponent(tenantStore.userId)}`} element={tenantStoreView} />
           <Route path="/listings/:id" element={<TenantStoreListingRedirect userId={tenantStore.userId} />} />
-          <Route
-            path="/owner/login"
-            element={session?.user.id === tenantStore.userId
-              ? <Navigate to="/owner/onboarding" replace />
-              : <StoreOwnerLoginPage shop={tenantStore} />}
-          />
-          <Route
-            path="/owner/onboarding"
-            element={session?.user.id === tenantStore.userId
-              ? <StoreOwnerOnboardingPage shop={tenantStore} />
-              : <Navigate to="/owner/login" replace />}
-          />
-          <Route
-            path="/owner/messages"
-            element={session?.user.id === tenantStore.userId
-              ? <StoreGuestInbox />
-              : <Navigate to="/owner/login" replace />}
-          />
+          <Route path="/owner/*" element={<MarketplaceRedirect path="login" />} />
           <Route path="*" element={<Navigate to={`/store/${encodeURIComponent(tenantStore.userId)}`} replace />} />
         </Routes>
         {messagesPopup}
@@ -1234,6 +1216,14 @@ function ListingEditRoute({
       onUseGlobalRenewalChange={onUseGlobalRenewalChange}
     />
   )
+}
+
+/** Store sites never host sign-in; owners sign in on the main MarketSpace site. */
+function MarketplaceRedirect({ path }: { path: string }) {
+  useEffect(() => {
+    window.location.replace(`${getMarketplaceRootUrl()}${path}`)
+  }, [path])
+  return null
 }
 
 function StoreViewRoute({ storeOverride, stores, businessProfile, allBusinesses, listings, handleStartChat, toggleSave, savedIds, loading, followingIds, notifyStoreIds, toggleFollowStore, toggleNotifyStore, session, storeReviews, addStoreReview, replyToStoreReview, globalRenewalFrequency, globalRenewalDay, onEditListing, onRenewListing, isTenantSite = false }: any) {

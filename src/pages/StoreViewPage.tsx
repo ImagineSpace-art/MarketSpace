@@ -49,7 +49,6 @@ export function StoreViewPage({
   globalRenewalDay = 'Monday',
   onEditListing,
   onRenewListing,
-  isTenantSite = false,
 }: StoreViewPageProps) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -199,7 +198,7 @@ export function StoreViewPage({
       <>
         <div className="storefront-access-toolbar">
           {isOwner ? (
-            <button type="button" onClick={() => navigate(isTenantSite ? '/owner/messages' : '/profile/store-inbox')}>
+            <button type="button" onClick={() => navigate('/profile/store-inbox')}>
               <span className="material-icons" aria-hidden="true">forum</span> Guest inquiries
             </button>
           ) : (
@@ -208,9 +207,6 @@ export function StoreViewPage({
                 <button type="button" onClick={openGuestMessages}>
                   <span className="material-icons" aria-hidden="true">forum</span> Messages
                 </button>
-              )}
-              {isTenantSite && (
-                <button type="button" onClick={() => navigate('/owner/login')}>Store owner? Sign in</button>
               )}
             </>
           )}
@@ -282,7 +278,7 @@ export function StoreViewPage({
     <>
       <div className="storefront-access-toolbar">
         {isOwner ? (
-          <button type="button" onClick={() => navigate(isTenantSite ? '/owner/messages' : '/profile/store-inbox')}>
+          <button type="button" onClick={() => navigate('/profile/store-inbox')}>
             <span className="material-icons" aria-hidden="true">forum</span> Guest inquiries
           </button>
         ) : (
@@ -291,9 +287,6 @@ export function StoreViewPage({
               <button type="button" onClick={openGuestMessages}>
                 <span className="material-icons" aria-hidden="true">forum</span> Messages
               </button>
-            )}
-            {isTenantSite && (
-              <button type="button" onClick={() => navigate('/owner/login')}>Store owner? Sign in</button>
             )}
           </>
         )}
