@@ -237,7 +237,6 @@ export function BrowsePage({
       if (!business.userId) return []
       return (business.ads || []).filter((ad) => {
         if (ad.moderation_status !== 'approved' || ad.status !== 'Active') return false
-        if (ad.placements && !ad.placements.includes('Marketplace') && !ad.placements.includes('Feed')) return false
         const start = ad.startDate ? new Date(`${ad.startDate}T00:00:00`).getTime() : 0
         if (start && start > now) return false
         if (ad.scheduleType === 'end_date' && ad.endDate && new Date(`${ad.endDate}T23:59:59`).getTime() < now) return false

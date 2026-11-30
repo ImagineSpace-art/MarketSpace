@@ -1847,14 +1847,12 @@ export function useMarketplaceApp(): MarketplaceAppModel {
     if (!session?.user?.id) throw new Error('Sign in to create an ad.')
     const ownerStore = allBusinesses[session.user.id] || businessProfile
     if (!ownerStore?.storeId) throw new Error('Your approved store could not be found.')
-    const adBudget = Number(ad.budget)
     const adHeadline = typeof ad.headline === 'string' ? ad.headline.trim() : ''
     const adText = typeof ad.adText === 'string' ? ad.adText : ''
     if (!adHeadline || adHeadline.length > 25 ||
       !adText.trim() || adText.length > 2000 ||
-      !Number.isFinite(adBudget) || adBudget < 1 || adBudget > 100 ||
-      !Array.isArray(ad.media) || ad.media.length < 1 || ad.media.length > 5) {
-      throw new Error('The ad headline, text, media, or budget is invalid.')
+      !Array.isArray(ad.media) || ad.media.length < 1 || ad.media.length > 3) {
+      throw new Error('The ad headline, text, or images are invalid.')
     }
 
     const adData = Object.fromEntries(

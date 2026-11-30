@@ -67,27 +67,17 @@ export type BusinessAd = {
   targetType?: 'store' | 'listing'
   storeId?: string
   listingId?: number
-  goal?: string
   adTitle?: string
   adText?: string
   headline?: string
   media?: string[]
+  /** Only present on older ads that included video. */
   mediaTypes?: Array<'image' | 'video'>
   buttonLabel?: string
   destinationUrl?: string
-  contactMethod?: 'messenger' | 'none'
-  enableAdvantageCreative?: boolean
-  isSpecialCategory?: boolean
-  audienceLocation?: string
-  audienceMinAge?: number
   scheduleType?: 'continuous' | 'end_date'
   startDate?: string
-  startTime?: string
   endDate?: string
-  budget: string
-  duration?: string
-  currency?: string
-  placements?: string[]
   status: 'Active' | 'Paused' | 'Ended'
   createdAt?: string
   moderation_status?: 'pending' | 'approved' | 'rejected' | 'removed'

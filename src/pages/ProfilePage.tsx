@@ -471,7 +471,7 @@ export function ProfilePage({
                                                     <div key={ad.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, background: 'var(--surface)', border: '1px solid var(--border)', padding: '12px', borderRadius: '8px' }}>
                                                         <div style={{ minWidth: 0 }}>
                                                             <h4 style={{ margin: 0 }}>{ad.adTitle}</h4>
-                                                            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Duration: {ad.duration} | Budget: {ad.budget}</span>
+                                                            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{ad.scheduleType === 'end_date' && ad.endDate ? `Ends ${ad.endDate}` : 'No end date'}</span>
                                                             {ad.moderation_status === 'rejected' && ad.moderation_reason && (
                                                                 <p style={{ margin: '5px 0 0', color: '#b91c1c', fontSize: '.78rem' }}>Reason: {ad.moderation_reason}</p>
                                                             )}

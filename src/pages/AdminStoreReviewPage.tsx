@@ -1246,7 +1246,7 @@ export function AdminStoreReviewPage() {
               <>
                 <span className="admin-application-list-title">{ad.headline || ad.adTitle || 'Untitled ad'}</span>
                 <span className="admin-application-list-meta">{ad.seller_name} · {ad.store_name}</span>
-                <span className="admin-application-list-meta">{ad.status} · {ad.budget}</span>
+                <span className="admin-application-list-meta">{ad.status}</span>
                 <span className="admin-application-list-meta">Submitted {new Date(ad.created_at).toLocaleString()}</span>
               </>
             )}
@@ -1262,7 +1262,7 @@ export function AdminStoreReviewPage() {
                       <h3>{adTitle}</h3>
                       <p>{ad.seller_name} · {ad.store_name}</p>
                     </div>
-                    <strong>{ad.status} · {ad.budget}</strong>
+                    <strong>{ad.status}</strong>
                   </div>
                   <p>Submitted {new Date(ad.created_at).toLocaleString()}</p>
                   {isOwnAd && <p role="note">You cannot review your own ad.</p>}
