@@ -22,6 +22,12 @@ export type StoreTemplateSlot = {
   prohibitedWords?: boolean
 }
 
+const SOCIAL_LINK_HOSTS: Record<string, string[]> = {
+  instagramUrl: ['instagram.com'],
+  facebookUrl: ['facebook.com', 'fb.com'],
+  tiktokUrl: ['tiktok.com'],
+}
+
 export const STORE_TEMPLATE_SLOT_SCHEMAS = {
   'boutique-grid': {
     logoImage: { type: 'image' },
@@ -135,6 +141,11 @@ export function validateStoreTemplateContent(
         const url = new URL(value)
         if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) {
           errors.push(`${key} must be a valid HTTPS URL.`)
+          continue
+        }
+        const allowedHosts = SOCIAL_LINK_HOSTS[key]
+        if (allowedHosts && !allowedHosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))) {
+          errors.push(`${key} must be a link on ${allowedHosts[0]}.`)
           continue
         }
       } catch {

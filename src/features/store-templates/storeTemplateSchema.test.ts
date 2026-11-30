@@ -37,6 +37,21 @@ describe('store template slot validation', () => {
     expect(result.errors).toHaveLength(4)
   })
 
+  it('only accepts social links on the matching platform', () => {
+    const bad = validateStoreTemplateContent('boutique-grid', {
+      instagramUrl: 'https://example.com/me',
+      tiktokUrl: 'https://instagram.com/me',
+    }, userId)
+    expect(bad.errors).toHaveLength(2)
+
+    const good = validateStoreTemplateContent('boutique-grid', {
+      instagramUrl: 'https://www.instagram.com/me',
+      facebookUrl: 'https://facebook.com/me',
+      tiktokUrl: 'https://www.tiktok.com/@me',
+    }, userId)
+    expect(good.errors).toEqual([])
+  })
+
   it('requires an image path in the current seller folder', () => {
     const result = validateStoreTemplateContent('storefront-landing', {
       heroImage: 'another-user/hero.webp',

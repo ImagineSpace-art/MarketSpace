@@ -625,32 +625,32 @@ export function useMarketplaceApp(): MarketplaceAppModel {
       setMessage('Please sign in to write a review')
       return
     }
-    const newReview: StoreReview = {
-      id: Math.random().toString(36).substring(2, 9),
-      storeId: storeId ?? null,
-      targetUserId: targetUserId ?? null,
-      reviewerId: session.user.id,
-      reviewerName: profile?.username || session.user.email || 'Anonymous',
-      rating,
-      comment,
-      createdAt: new Date().toISOString(),
+    if (storeId && storeReviews.some((review) => review.storeId === storeId && review.reviewerId === session.user.id)) {
+      setMessage('You have already reviewed this store.')
+      return
     }
-    setStoreReviews((prev) => [newReview, ...prev])
-    setMessage('Review submitted successfully')
-
-    await supabase.from('reviews').insert({
+    const { error } = await supabase.from('reviews').insert({
       reviewer_id: session.user.id,
       store_id: storeId || null,
       target_user_id: targetUserId || null,
       rating,
       comment,
     })
+    if (error) {
+      setMessage(error.code === '23505' ? 'You have already reviewed this store.' : 'Your review could not be saved. Please try again.')
+      return
+    }
+    await fetchStoreReviews()
+    setMessage('Review submitted successfully')
   }
 
-  const replyToStoreReview = (reviewId: string, replyText: string) => {
-    setStoreReviews((prev) =>
-      prev.map((r) => (r.id === reviewId ? { ...r, reply: replyText } : r))
-    )
+  const replyToStoreReview = async (reviewId: string, replyText: string) => {
+    const { error } = await supabase.rpc('reply_to_review', { p_review_id: reviewId, p_reply: replyText.trim() })
+    if (error) {
+      setMessage('Your reply could not be saved. Please try again.')
+      return
+    }
+    setStoreReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, reply: replyText.trim() } : r)))
     setMessage('Response posted successfully')
   }
 

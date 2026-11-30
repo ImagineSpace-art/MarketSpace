@@ -100,7 +100,7 @@ export function BoutiqueGridTemplate({
   const [sortOrder, setSortOrder] = useState<BoutiqueGridSortOrder>('default')
   const [catalogPage, setCatalogPage] = useState(1)
   const [rating, setRating] = useState(0)
-  const reviews = storeReviews.filter(review => review.storeId === shop.userId)
+  const reviews = storeReviews.filter(review => (shop.storeId && review.storeId === shop.storeId) || review.targetUserId === shop.userId)
   const isOwner = currentUserId === shop.userId && Boolean(currentUserId)
   const hasCartableItems = listings.some(listing => listing.listing_type !== 'service')
 
@@ -123,6 +123,11 @@ export function BoutiqueGridTemplate({
     ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
     : null
 
+  const requireSignIn = (action?: () => void) => () => {
+    if (!currentUserId) { onRequireSignIn(); return }
+    action?.()
+  }
+
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -131,7 +136,7 @@ export function BoutiqueGridTemplate({
     <div className={`boutique-store${preview ? ' boutique-store-preview' : ''}`} style={{ '--boutique-accent': accent } as CSSProperties}>
       <header className="boutique-header">
         <a className="boutique-brand" href="#boutique-top" onClick={event => { event.preventDefault(); scrollTo('boutique-top') }}>
-          <img src={logoImage} alt="" />
+          <img src={logoImage} alt="" aria-hidden="true" />
           <span>{shop.shopName}</span>
         </a>
         <nav className="boutique-nav" aria-label="Store navigation">
@@ -139,7 +144,7 @@ export function BoutiqueGridTemplate({
           <button type="button" onClick={() => scrollTo('boutique-products')}>Shop</button>
           <button type="button" onClick={() => scrollTo('boutique-about')}>About</button>
           {visibleDepartments.map(department => (
-            <button key={department.id} type="button" onClick={() => { setSelectedDepartment(department.id); setCatalogPage(1); scrollTo('boutique-products') }}>{department.name}</button>
+            <button key={department.id} type="button" aria-current={selectedDepartment === department.id ? 'true' : undefined} onClick={() => { setSelectedDepartment(department.id); setCatalogPage(1); scrollTo('boutique-products') }}>{department.name}</button>
           ))}
           {overflowDepartments.length > 0 && (
             <details className="boutique-nav-dropdown">
@@ -154,11 +159,11 @@ export function BoutiqueGridTemplate({
         </nav>
         {!preview && currentUserId !== shop.userId && (
           <div className="boutique-actions">
-            <button type="button" onClick={onToggleFollow} aria-pressed={isFollowing} title={isFollowing ? 'Unfollow store' : 'Follow store'}>
+            <button type="button" onClick={requireSignIn(onToggleFollow)} aria-pressed={isFollowing} title={isFollowing ? 'Unfollow store' : 'Follow store'}>
               <span className="material-icons">{isFollowing ? 'favorite' : 'favorite_border'}</span>
               <span className="boutique-action-label">{isFollowing ? 'Following' : 'Follow'}</span>
             </button>
-            <button type="button" onClick={onToggleNotify} aria-pressed={isNotified} title={isNotified ? 'Turn off store notifications' : 'Notify me'}>
+            <button type="button" onClick={requireSignIn(onToggleNotify)} aria-pressed={isNotified} title={isNotified ? 'Turn off store notifications' : 'Notify me'}>
               <span className="material-icons">{isNotified ? 'notifications_active' : 'notifications_none'}</span>
             </button>
             <button type="button" onClick={onOpenInfo} title="Store information">
@@ -181,10 +186,10 @@ export function BoutiqueGridTemplate({
             {content.bannerSubtitle && <p>{content.bannerSubtitle}</p>}
           </div>
           <div className="boutique-store-status">
+            {shop.businessVerified && <span className="boutique-business-verified"><span className="material-icons">verified_user</span> Business verified</span>}
             {shop.verifiedId && <span><span className="material-icons">verified</span> Identity verified</span>}
             {shop.verifiedLocation && <span><span className="material-icons">location_on</span> Location checked</span>}
             {shop.registeredBusiness && <span><span className="material-icons">workspace_premium</span> Registered business</span>}
-            {shop.businessVerified && <span><span className="material-icons">verified_user</span> Business verified</span>}
             {shop.probationState === 'probation' && <span className="boutique-new-seller">New seller</span>}
           </div>
         </section>
@@ -276,7 +281,7 @@ export function BoutiqueGridTemplate({
                 const form = event.currentTarget
                 const comment = new FormData(form).get('comment')?.toString().trim() || ''
                 if (rating > 0 && comment) {
-                  onAddReview(shop.userId, rating, comment)
+                  onAddReview(shop.storeId || shop.userId, rating, comment)
                   form.reset()
                   setRating(0)
                 }

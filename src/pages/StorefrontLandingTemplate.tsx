@@ -5,6 +5,7 @@ import { StoreReportControl } from '../components/StoreReportControl'
 import { StoreInfoPanel } from '../components/store-theme/StoreInfoPanel'
 import { StoreCartDrawer } from '../components/store-theme/StoreCartDrawer'
 import { getStoreTemplateImageUrl } from '../features/store-templates/storeTemplateAssets'
+import { PILOT_MALL } from '../features/marketplace/storeLocations'
 import { STORE_ACCENT_PALETTE } from '../features/store-templates/storeTemplateSchema'
 import { getBoutiqueDepartmentSectionListings, getBoutiqueGridDepartments } from '../features/store-templates/boutiqueGridModel'
 
@@ -15,7 +16,7 @@ const fallback = (value: string | undefined, path: string) => {
   return /^(https?:\/\/|data:image\/)/i.test(value) ? value : getStoreTemplateImageUrl(value)
 }
 
- type LandingProps = {
+type LandingProps = {
   shop: BusinessProfile
   listings: Listing[]
   content: StorefrontLandingContent
@@ -28,6 +29,11 @@ const fallback = (value: string | undefined, path: string) => {
   onOpenListing?: (listing: Listing) => void
   onToggleSave?: (listingId: number) => void
   onMessageSeller?: () => void
+  onAddReview?: (storeId: string, rating: number, comment: string) => void
+  onReplyToReview?: (reviewId: string, replyText: string) => void
+  onOpenInfo?: () => void
+  onCloseInfo?: () => void
+  isInfoOpen?: boolean
   onOpenCart?: () => void
   onCloseCart?: () => void
   onUpdateCartQuantity?: (listingId: number, quantity: number) => void
@@ -39,20 +45,24 @@ const fallback = (value: string | undefined, path: string) => {
 
 export function StorefrontLandingTemplate({
   shop, listings, content, preview = false, currentUserId = '', savedIds = [], storeReviews = [],
-  cartCount = 0, cartItems = [], onOpenListing, onToggleSave, onMessageSeller, onOpenCart,
+  cartCount = 0, cartItems = [], onOpenListing, onToggleSave, onMessageSeller, onAddReview, onReplyToReview, onOpenInfo, onCloseInfo = () => {}, isInfoOpen = false, onOpenCart,
   onCloseCart = () => {}, onUpdateCartQuantity = () => {}, onRemoveCartItem = () => {},
   onClearCart, onRequireSignIn = () => {}, isCartOpen = false,
 }: LandingProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [rating, setRating] = useState(0)
   const departments = getBoutiqueGridDepartments(shop.collections || [], listings)
   const hasCartableItems = listings.some(listing => listing.listing_type !== 'service')
-  const visibleDepartments = departments.slice(0, 1)
+  const visibleDepartments = departments.slice(0, 3)
   const overflowDepartments = departments.slice(visibleDepartments.length)
   const accent = content.accentColor || STORE_ACCENT_PALETTE[0]
-  const heroImage = fallback(content.heroImage, '/illustrations/banner_summer_collection.jpg')
+  const heroImage = fallback(content.heroImage || shop.cover, '/illustrations/banner_summer_collection.jpg')
   const promoImage = fallback(content.promoImage, '/illustrations/banner_electronics.png')
   const storyImage = fallback(content.storyImage, '/illustrations/store_banner_electronics.png')
-  const reviews = storeReviews.filter(review => review.storeId === shop.userId)
+  const reviews = storeReviews.filter(review => (shop.storeId && review.storeId === shop.storeId) || review.targetUserId === shop.userId)
+  const isOwner = Boolean(currentUserId) && currentUserId === shop.userId
+  const care = shop.customerCare || {}
+  const visitAddress = shop.address || PILOT_MALL
   const announcement = preview ? content.announcementText || shop.announcementBar : shop.announcementBar
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
 
@@ -77,7 +87,7 @@ export function StorefrontLandingTemplate({
           )}
         </nav>
         <div className="landing-header-actions">
-          <span className="material-icons" aria-hidden="true">search</span>
+          {!preview && !isOwner && <button type="button" onClick={onOpenInfo} aria-label="Store information" title="Store information"><span className="material-icons">info_outline</span></button>}
           {hasCartableItems && <button className="landing-cart" type="button" onClick={onOpenCart} aria-label="Open cart"><span className="material-icons">shopping_bag</span><span>{cartCount}</span></button>}
         </div>
       </header>
@@ -85,18 +95,18 @@ export function StorefrontLandingTemplate({
       <main>
         <section className="landing-hero" style={{ backgroundImage: `linear-gradient(rgba(20,16,12,.22), rgba(20,16,12,.28)), url("${heroImage}")` }}>
           <div className="landing-hero-copy">
-            <p>New season · MarketSpace store</p>
-            <h1>{content.heroHeadline || 'Wear your confidence.'}</h1>
-            <span>{content.heroSubheadline || shop.description || 'Discover considered pieces made for every day and every occasion.'}</span>
-            <button type="button" onClick={() => scrollTo('landing-products')}>{content.heroButtonLabel || 'Explore collection'}</button>
+            <p>{shop.shopName}</p>
+            <h1>{content.heroHeadline || `Welcome to ${shop.shopName}`}</h1>
+            <span>{content.heroSubheadline || shop.description || 'Browse our latest items and message us with any questions.'}</span>
+            <button type="button" onClick={() => scrollTo('landing-products')}>{content.heroButtonLabel || 'Shop now'}</button>
           </div>
         </section>
 
-        <section className="landing-benefits" aria-label="Store services">
-          <div><span className="landing-benefit-icon" aria-hidden="true">↗</span><strong>Free shipping</strong><small>On orders above the store minimum</small></div>
-          <div><span className="landing-benefit-icon" aria-hidden="true">24</span><strong>Support</strong><small>Friendly help when you need it</small></div>
-          <div><span className="landing-benefit-icon" aria-hidden="true">↻</span><strong>Easy returns</strong><small>Simple, straightforward returns</small></div>
-          <div><span className="landing-benefit-icon" aria-hidden="true">✓</span><strong>Secure checkout</strong><small>Protected marketplace payments</small></div>
+        <section className="landing-benefits" aria-label="About this store">
+          <div><span className="landing-benefit-icon" aria-hidden="true">⌂</span><strong>Visit the store</strong><small>{visitAddress}</small></div>
+          <div><span className="landing-benefit-icon" aria-hidden="true">✉</span><strong>Message us</strong><small>No account needed to ask a question</small></div>
+          <div><span className="landing-benefit-icon" aria-hidden="true">✓</span><strong>{shop.businessVerified ? 'Business verified' : shop.verifiedId ? 'Identity verified' : 'Local seller'}</strong><small>{shop.businessVerified ? 'Documents and video check completed' : 'Based at ' + PILOT_MALL}</small></div>
+          <div><span className="landing-benefit-icon" aria-hidden="true">↻</span><strong>Store policies</strong><small>Delivery and returns are set by this store</small></div>
         </section>
 
         <section className="landing-products" id="landing-products">
@@ -108,7 +118,7 @@ export function StorefrontLandingTemplate({
 
         {departments.length > 0 && (
           <section className="landing-categories">
-            <div className="landing-section-heading"><p>Shop by department</p><h2>Find your style</h2></div>
+            <div className="landing-section-heading"><p>Shop by department</p><h2>Browse departments</h2></div>
             <div className="landing-category-row">
               {departments.map(department => {
                 const departmentImage = fallback(department.bannerImage, '/illustrations/store_banner_electronics.png')
@@ -128,13 +138,6 @@ export function StorefrontLandingTemplate({
           <div><p>Featured edit</p><h2>{content.promoHeading || 'Make space for something special'}</h2><span>{content.promoText || 'A fresh selection chosen with style, function and lasting value in mind.'}</span><button type="button" onClick={() => scrollTo('landing-products')}>{content.promoButtonLabel || 'Explore now'}</button></div>
         </section>
 
-        <section className="landing-products landing-featured">
-          <div className="landing-section-heading"><p>Picked for you</p><h2>Featured products</h2></div>
-          <div className="landing-product-row">
-            {getBoutiqueDepartmentSectionListings([...listings].sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0)), 'all', 'default').map(listing => <ListingCard key={`featured-${listing.id}`} listing={listing} saved={savedIds.includes(String(listing.id))} onOpen={onOpenListing || (() => {})} onToggleSave={preview ? undefined : onToggleSave} />)}
-          </div>
-        </section>
-
         {departments.map(department => {
           const departmentListings = getBoutiqueDepartmentSectionListings(listings, String(department.id), 'default')
           if (!departmentListings.length) return null
@@ -143,19 +146,66 @@ export function StorefrontLandingTemplate({
 
         <section className="landing-story" id="landing-story">
           <img src={storyImage} alt="" />
-          <div><p>Our story</p><h2>{content.storyHeading || `The people behind ${shop.shopName}`}</h2><span>{content.storyText || shop.description || 'Independent sellers build distinctive collections and share personal service through MarketSpace.'}</span></div>
+          <div><p>Our story</p><h2>{content.storyHeading || `The people behind ${shop.shopName}`}</h2><span>{content.storyText || shop.description || `${shop.shopName} is based at ${visitAddress}.`}</span></div>
         </section>
 
-        {reviews.length > 0 && <section className="landing-reviews"><div className="landing-section-heading"><p>Kind words</p><h2>Shopper reviews</h2></div><div>{reviews.slice(0, 4).map(review => <article key={review.id}><strong>{review.reviewerName}</strong><span>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span><p>{review.comment}</p></article>)}</div></section>}
+        <section className="landing-reviews" id="landing-reviews">
+          <div className="landing-section-heading"><p>Kind words</p><h2>Shopper reviews</h2></div>
+          {!preview && !isOwner && currentUserId && onAddReview && (
+            <form
+              className="landing-review-form"
+              onSubmit={event => {
+                event.preventDefault()
+                const form = event.currentTarget
+                const comment = new FormData(form).get('comment')?.toString().trim() || ''
+                if (rating > 0 && comment) {
+                  onAddReview(shop.storeId || shop.userId, rating, comment)
+                  form.reset()
+                  setRating(0)
+                }
+              }}
+            >
+              <strong>Share your experience</strong>
+              <div aria-label="Choose a rating">
+                {[1, 2, 3, 4, 5].map(star => (
+                  <button type="button" key={star} onClick={() => setRating(star)} aria-label={`${star} stars`}><span className="material-icons">{star <= rating ? 'star' : 'star_border'}</span></button>
+                ))}
+              </div>
+              <textarea name="comment" rows={3} maxLength={1000} placeholder="What should other shoppers know?" required />
+              <button type="submit">Post review</button>
+            </form>
+          )}
+          {!preview && !isOwner && !currentUserId && <p className="landing-review-note"><button type="button" onClick={onRequireSignIn}>Sign in</button> to leave a review.</p>}
+          {reviews.length > 0
+            ? <div>{reviews.map(review => (
+                <article key={review.id}>
+                  <strong>{review.reviewerName}</strong><span>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>
+                  <p>{review.comment}</p>
+                  {review.reply && <p className="landing-review-reply"><strong>Store reply:</strong> {review.reply}</p>}
+                  {!preview && isOwner && !review.reply && onReplyToReview && (
+                    <form className="landing-reply-form" onSubmit={event => {
+                      event.preventDefault()
+                      const reply = new FormData(event.currentTarget).get('reply')?.toString().trim() || ''
+                      if (reply) onReplyToReview(review.id, reply)
+                    }}>
+                      <input name="reply" aria-label="Reply to review" placeholder="Reply to this review" required maxLength={1000} />
+                      <button type="submit">Reply</button>
+                    </form>
+                  )}
+                </article>
+              ))}</div>
+            : <p className="landing-review-note">Reviews from shoppers will appear here.</p>}
+        </section>
       </main>
 
       <footer className="landing-footer">
-        <div><button className="landing-brand" type="button" onClick={() => scrollTo('landing-top')}>{shop.shopName}</button><p>{content.footerTagline || 'Distinctive finds, thoughtfully delivered.'}</p></div>
-        <div><strong>Social</strong>{content.instagramUrl && <a href={content.instagramUrl}>Instagram</a>}{content.facebookUrl && <a href={content.facebookUrl}>Facebook</a>}{content.tiktokUrl && <a href={content.tiktokUrl}>TikTok</a>}</div>
+        <div><button className="landing-brand" type="button" onClick={() => scrollTo('landing-top')}>{shop.shopName}</button><p>{content.footerTagline || 'Good finds, shared thoughtfully.'}</p>{!isOwner && <button className="landing-contact-button" type="button" onClick={onMessageSeller}>Message store</button>}</div>
+        <div><strong>Visit us</strong><span>{visitAddress}</span>{care.hours && <span>Hours: {care.hours}</span>}{care.phone && <a href={`tel:${care.phone.replace(/[^\d+]/g, '')}`}>{care.phone}</a>}</div>
+        {(content.instagramUrl || content.facebookUrl || content.tiktokUrl) && <div><strong>Social</strong>{content.instagramUrl && <a href={content.instagramUrl} target="_blank" rel="noreferrer">Instagram</a>}{content.facebookUrl && <a href={content.facebookUrl} target="_blank" rel="noreferrer">Facebook</a>}{content.tiktokUrl && <a href={content.tiktokUrl} target="_blank" rel="noreferrer">TikTok</a>}</div>}
         <div><span>Powered by MarketSpace</span>{!preview && shop.storeId && currentUserId !== shop.userId && <StoreReportControl storeId={shop.storeId} currentUserId={currentUserId} onRequireSignIn={onRequireSignIn} />}</div>
       </footer>
 
-      {!preview && <><StoreCartDrawer isOpen={isCartOpen} onClose={onCloseCart} shop={shop} cartItems={cartItems} onUpdateQuantity={onUpdateCartQuantity} onRemoveItem={onRemoveCartItem} onClearCart={onClearCart} onOpenListing={onOpenListing} /><StoreInfoPanel isOpen={false} onClose={() => {}} shop={shop} onMessageSeller={onMessageSeller} /></>}
+      {!preview && <><StoreCartDrawer isOpen={isCartOpen} onClose={onCloseCart} shop={shop} cartItems={cartItems} onUpdateQuantity={onUpdateCartQuantity} onRemoveItem={onRemoveCartItem} onClearCart={onClearCart} onOpenListing={onOpenListing} /><StoreInfoPanel isOpen={isInfoOpen} onClose={onCloseInfo} shop={shop} onMessageSeller={onMessageSeller} /></>}
     </div>
   )
 }
