@@ -1,4 +1,5 @@
 import type { BusinessProfile, Listing } from '../types'
+import { matchesSearchTerms, parsePrice } from './searchMatch'
 import { getMarketplaceLocationName, groupStoreLocation } from '../features/marketplace/storeLocations'
 
 export type BrowseFilters = {
@@ -73,7 +74,7 @@ export function filterBrowseListings(
     const business = getListingBusiness(listing, businesses)
     const sellerId = listing.user_id || business?.userId || listing.store_id || `listing:${listing.id}`
     const location = getBrowseListingLocation(listing, businesses)
-    const price = Number(String(listing.price).replace(/[^\d.]/g, ''))
+    const price = parsePrice(listing.price)
     const rating = Number(listing.rating || business?.rating || 0)
 
     if (filters.categories.length && !filters.categories.includes(listing.category)) return false
@@ -85,8 +86,8 @@ export function filterBrowseListings(
     if (rating < minimumRating) return false
 
     if (normalizedQuery) {
-      const searchableText = `${listing.title} ${listing.description} ${listing.category} ${listing.seller_name || ''} ${business?.shopName || ''}`.toLowerCase()
-      if (!searchableText.includes(normalizedQuery)) return false
+      const searchableText = `${listing.title} ${listing.description} ${listing.category} ${listing.seller_name || ''} ${business?.shopName || ''}`
+      if (!matchesSearchTerms(searchableText, normalizedQuery)) return false
     }
 
     return true

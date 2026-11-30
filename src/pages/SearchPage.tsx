@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { BusinessProfile, Listing } from '../types'
 import { MARKETPLACE_LOCATIONS, STORE_MARKET_LOCATIONS } from '../features/marketplace/storeLocations'
 import { ListingCard } from '../components/Listing'
+import { matchesSearchTerms, parsePrice } from '../utils/searchMatch'
 import { getStoreUrl } from '../utils/storeUrl'
 import { recordBoostEvent, setBoostViewerLocation } from '../utils/visibilityBoosts'
 
@@ -70,13 +71,13 @@ export function SearchPage({ listings, allBusinesses, searchHistory, clearSearch
     setParams(next, { replace: true })
   }
 
+  const hasMultipleLocations = new Set(Object.values(allBusinesses).map(store => store.locationName).filter(Boolean)).size > 1
   const hasFilters = location !== 'All' || condition !== 'All' || storeId !== 'All' || minPrice !== '' || maxPrice !== '' || minRating !== '0' || category !== 'All'
 
   const storeResults = useMemo(() => {
-    const terms = submittedQuery.toLowerCase().trim().split(/\s+/).filter(Boolean)
     return Object.values(allBusinesses).filter(store => {
-      const text = `${store.shopName} ${store.description || ''} ${store.category || ''} ${store.address || ''}`.toLowerCase()
-      if (terms.length && !terms.every(term => text.includes(term))) return false
+      const text = `${store.shopName} ${store.description || ''} ${store.category || ''} ${store.address || ''}`
+      if (!matchesSearchTerms(text, submittedQuery)) return false
       if (location !== 'All' && store.locationName !== location && !store.address?.toLowerCase().includes(location.toLowerCase())) return false
       if (category !== 'All' && (store.category || '').toLowerCase() !== category.toLowerCase()) return false
       if (minRating !== '0' && Number(store.rating || 0) < Number(minRating)) return false
@@ -94,16 +95,15 @@ export function SearchPage({ listings, allBusinesses, searchHistory, clearSearch
   }, [storeResults])
 
   const results = useMemo(() => {
-    const terms = submittedQuery.toLowerCase().trim().split(/\s+/).filter(Boolean)
     return listings.filter(listing => {
-      const text = `${listing.title} ${listing.description} ${listing.category} ${listing.seller_name || ''}`.toLowerCase()
-      if (terms.length && !terms.every(term => text.includes(term))) return false
+      const text = `${listing.title} ${listing.description} ${listing.category} ${listing.seller_name || ''} ${allBusinesses[listing.user_id || '']?.shopName || ''}`
+      if (!matchesSearchTerms(text, submittedQuery)) return false
       if (location !== 'All' && allBusinesses[listing.user_id || '']?.locationName !== location) return false
       if (condition !== 'All' && (listing.condition || 'New').toLowerCase() !== condition.toLowerCase()) return false
       if (category !== 'All' && (listing.category || '').toLowerCase() !== category.toLowerCase()) return false
       if (storeId !== 'All' && listing.user_id !== storeId) return false
-      if (minPrice && Number(listing.price) < Number(minPrice)) return false
-      if (maxPrice && Number(listing.price) > Number(maxPrice)) return false
+      if (minPrice && parsePrice(listing.price) < Number(minPrice)) return false
+      if (maxPrice && parsePrice(listing.price) > Number(maxPrice)) return false
       const sellerRating = Number(listing.rating || allBusinesses[listing.user_id || '']?.rating || 0)
       if (sellerRating < Number(minRating || 0)) return false
       return true
@@ -159,11 +159,11 @@ export function SearchPage({ listings, allBusinesses, searchHistory, clearSearch
             {hasFilters && <button type="button" className="search-text-button" onClick={clearFilters}>Reset</button>}
           </div>
 
-          <label className="search-filter-field">Location
+          {(hasMultipleLocations || location !== 'All') && <label className="search-filter-field">Location
             <select value={location} onChange={event => updateParam('location', event.target.value)}>
               <option>All</option>{STORE_MARKET_LOCATIONS.map(item => <option key={item}>{item}</option>)}
             </select>
-          </label>
+          </label>}
           <label className="search-filter-field">Category
             <select value={category} onChange={event => updateParam('category', event.target.value)}>
               {CATEGORIES.map(item => <option key={item}>{item}</option>)}
@@ -183,7 +183,7 @@ export function SearchPage({ listings, allBusinesses, searchHistory, clearSearch
             <legend>Price range</legend>
             <div><input aria-label="Minimum price" type="number" min="0" value={minPrice} onChange={event => updateParam('min', event.target.value)} placeholder="Min" /><span>—</span><input aria-label="Maximum price" type="number" min="0" value={maxPrice} onChange={event => updateParam('max', event.target.value)} placeholder="Max" /></div>
           </fieldset>
-          <label className="search-filter-field">Minimum rating
+          <label className="search-filter-field">Minimum seller rating
             <select value={minRating} onChange={event => updateParam('rating', event.target.value)}>
               <option value="0">Any rating</option><option value="3">3+</option><option value="4">4+</option><option value="4.5">4.5+</option>
             </select>

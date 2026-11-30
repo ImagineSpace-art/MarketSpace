@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabaseClient'
 import { recordBoostEvent } from '../utils/visibilityBoosts'
 import { useTopScrollExpandableHero } from '../hooks/useTopScrollExpandableHero'
 import { CATEGORY_OPTIONS, CONDITION_OPTIONS } from '../features/marketplace/constants'
+import { parsePrice } from '../utils/searchMatch'
 import { filterBrowseListings, getBrowseListingLocation, getBrowseSellerOptions, type BrowseFilters } from '../utils/browseFilters'
 
 type BrowsePageProps = {
@@ -179,7 +180,6 @@ export function BrowsePage({
       filterCategory: 'Fashion',
       title: 'Fashion & Apparel',
       image: '/illustrations/cat_fashion.jpg',
-      count: '1,240+ Items',
     },
     {
       id: 'electronics',
@@ -187,7 +187,6 @@ export function BrowsePage({
       filterCategory: 'Electronics',
       title: 'Audio & Tech',
       image: '/illustrations/cat_electronics.jpg',
-      count: '820+ Items',
     },
     {
       id: 'beauty',
@@ -195,7 +194,6 @@ export function BrowsePage({
       filterCategory: 'Beauty',
       title: 'Beauty & Skincare',
       image: '/illustrations/cat_beauty.jpg',
-      count: '340+ Items',
     },
     {
       id: 'fitness',
@@ -203,7 +201,6 @@ export function BrowsePage({
       filterCategory: 'Sports',
       title: 'Fitness & Sports',
       image: '/illustrations/banner_summer_collection.jpg',
-      count: '490+ Items',
     },
     {
       id: 'homedecor',
@@ -211,7 +208,6 @@ export function BrowsePage({
       filterCategory: 'Home & Garden',
       title: 'Home & Living',
       image: '/illustrations/cat_homedecor.jpg',
-      count: '610+ Items',
     },
     {
       id: 'accessories',
@@ -219,7 +215,6 @@ export function BrowsePage({
       filterCategory: 'Fashion',
       title: 'Watches & Accessories',
       image: '/illustrations/cat_accessories.jpg',
-      count: '430+ Items',
     },
   ]
 
@@ -315,9 +310,9 @@ export function BrowsePage({
     return [...filteredCatalog].sort((a, b) => {
       const promotedOrder = Number(Boolean(b.promoted)) - Number(Boolean(a.promoted))
       if (promotedOrder) return promotedOrder
-      if (sortBy === 'price-low') return Number(a.price) - Number(b.price)
-      if (sortBy === 'price-high') return Number(b.price) - Number(a.price)
-      if (sortBy === 'latest') return Number(b.id) - Number(a.id)
+      if (sortBy === 'price-low') return parsePrice(a.price) - parsePrice(b.price)
+      if (sortBy === 'price-high') return parsePrice(b.price) - parsePrice(a.price)
+      if (sortBy === 'latest') return (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0)
       return 0
     })
   }, [filteredCatalog, sortBy])
@@ -490,35 +485,6 @@ export function BrowsePage({
             </Link>
           </div>
 
-          {/* Social Proof */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ display: 'flex', marginLeft: '6px' }}>
-              {['#f59e0b', '#2563eb', '#10b981', '#0f172a'].map((bg, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    backgroundColor: bg,
-                    border: '2px solid #ffffff',
-                    marginLeft: idx > 0 ? '-10px' : '0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#ffffff',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                  }}
-                >
-                  {String.fromCharCode(65 + idx)}
-                </div>
-              ))}
-            </div>
-            <span style={{ fontSize: '0.84rem', color: '#64748b', fontWeight: 600 }}>
-              Loved by 50,000+ customers across Zambia
-            </span>
-          </div>
         </div>
 
         {/* Right Hero Visual */}
@@ -556,52 +522,6 @@ export function BrowsePage({
           </div>
         </div>
       </section>
-
-      {/* ---------------- 2. VALUE PROPOSITIONS BAR ---------------- */}
-      {/* <section style={{ borderTop: '1px solid #f1f5f9', borderBottom: '1px solid #f1f5f9', backgroundColor: '#fcfcfd', padding: '24px 0' }}>
-        <div
-          style={{
-            maxWidth: '1280px',
-            margin: '0 auto',
-            padding: '0 24px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '24px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <span className="material-icons" style={{ fontSize: '32px', color: '#0f172a' }}>local_shipping</span>
-            <div>
-              <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Free Delivery</strong>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>On orders over K500</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <span className="material-icons" style={{ fontSize: '32px', color: '#0f172a' }}>lock</span>
-            <div>
-              <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Secure Payments</strong>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>100% verified checkout</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <span className="material-icons" style={{ fontSize: '32px', color: '#0f172a' }}>restart_alt</span>
-            <div>
-              <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Easy Returns</strong>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>14-day store exchange</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <span className="material-icons" style={{ fontSize: '32px', color: '#0f172a' }}>support_agent</span>
-            <div>
-              <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>24/7 Verified Support</strong>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Direct merchant chat</span>
-            </div>
-          </div>
-        </div>
-      </section> */}
 
       {storeListings.length > 0 && (
         <section id="browse-store-listings" className="browse-store-listings-section" style={{ maxWidth: '1280px', margin: '12px auto 40px', padding: '0 24px' }}>
@@ -910,7 +830,7 @@ export function BrowsePage({
                 ))}
               </fieldset>
 
-              <fieldset className="browse-filter-group">
+              {locationOptions.length > 1 && <fieldset className="browse-filter-group">
                 <legend>Location</legend>
                 {locationOptions.length > 0
                   ? locationOptions.map(location => (
@@ -920,7 +840,7 @@ export function BrowsePage({
                     </label>
                   ))
                   : <p className="browse-filter-hint">No listing locations are currently available.</p>}
-              </fieldset>
+              </fieldset>}
 
               <fieldset className="browse-filter-group">
                 <legend>Condition</legend>
@@ -957,7 +877,7 @@ export function BrowsePage({
               </fieldset>
 
               <fieldset className="browse-filter-group">
-                <legend>Rating</legend>
+                <legend>Seller rating</legend>
                 <p className="browse-filter-hint">If multiple ratings are checked, the highest minimum applies.</p>
                 {[
                   { value: '3', label: '3 stars & up' },
@@ -980,7 +900,7 @@ export function BrowsePage({
         </div>
       )}
 
-      {/* ---------------- 7. BOTTOM TRUST & QUALITY BAR ---------------- */}
+      {/* ---------------- 7. BOTTOM TRUST BAR ---------------- */}
       <section style={{ backgroundColor: '#f8fafc', borderTop: '1px solid #e2e8f0', padding: '36px 0' }}>
         <div
           style={{
@@ -997,32 +917,32 @@ export function BrowsePage({
             <span className="material-icons" style={{ fontSize: '32px', color: '#2563eb', marginBottom: '8px' }}>
               verified
             </span>
-            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Premium Quality</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Curated merchant products</span>
+            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Verified stores</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Stores are checked by MarketSpace moderators</span>
           </div>
 
           <div>
             <span className="material-icons" style={{ fontSize: '32px', color: '#2563eb', marginBottom: '8px' }}>
-              speed
+              storefront
             </span>
-            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Fast Dispatch</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Under 24hr local dispatch</span>
+            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Local to the mall</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Sellers based at Iringa Mall</span>
           </div>
 
           <div>
             <span className="material-icons" style={{ fontSize: '32px', color: '#2563eb', marginBottom: '8px' }}>
-              security
+              chat
             </span>
-            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Direct Merchant Chat</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>In-app seller messaging</span>
+            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Message sellers</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Ask questions before you visit</span>
           </div>
 
           <div>
             <span className="material-icons" style={{ fontSize: '32px', color: '#2563eb', marginBottom: '8px' }}>
-              sentiment_satisfied_alt
+              place
             </span>
-            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Customer Satisfaction</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>100% verified stores</span>
+            <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>Pick up in person</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Pay and collect directly from the store</span>
           </div>
         </div>
       </section>

@@ -1545,3 +1545,18 @@
 .landing-review-note button { padding: 0; color: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer; }
 .landing-review-reply { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--landing-accent, #d2a679); }
 @media (max-width: 760px) { .landing-footer { grid-template-columns: 1fr 1fr; } .landing-footer > div:first-child { grid-column: 1 / -1; } }
+
+.boutique-search { position: relative; display: flex; align-items: center; max-width: 520px; margin: 0 auto 18px; }
+.boutique-search .material-icons { position: absolute; left: 12px; color: var(--boutique-muted); pointer-events: none; }
+.boutique-search input { width: 100%; height: 44px; padding: 0 14px 0 44px; color: var(--boutique-ink); background: #fff; border: 1px solid var(--boutique-line); font: inherit; font-size: .9rem; }
+.boutique-price-input { width: 78px; height: 38px; padding-inline: 8px; color: var(--boutique-ink); background: #fff; border: 1px solid var(--boutique-line); font-family: Inter, system-ui, sans-serif; font-size: .76rem; }
+.boutique-clear-filters { padding: 8px 14px; color: var(--boutique-ink); background: transparent; border: 1px solid var(--boutique-line); font-family: Inter, system-ui, sans-serif; font-size: .76rem; cursor: pointer; }
+.boutique-empty-state .boutique-clear-filters { margin-top: 12px; }
+
+.landing-search-panel { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px clamp(18px, 4vw, 64px); background: #fff; border-bottom: 1px solid #e9e6df; }
+.landing-search-panel input[type="search"] { flex: 2 1 220px; }
+.landing-search-panel input, .landing-search-panel select { min-width: 0; height: 40px; padding: 0 10px; font: inherit; font-size: .85rem; border: 1px solid #c9c9c9; background: #fff; }
+.landing-search-panel input[type="number"] { flex: 0 1 100px; }
+.landing-search-panel button { padding: 0 16px; color: #fff; background: #171717; border: 0; cursor: pointer; }
+.landing-searching > section:not(.landing-search-results) { display: none; }
+.landing-search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; }

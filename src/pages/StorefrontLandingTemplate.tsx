@@ -5,9 +5,10 @@ import { StoreReportControl } from '../components/StoreReportControl'
 import { StoreInfoPanel } from '../components/store-theme/StoreInfoPanel'
 import { StoreCartDrawer } from '../components/store-theme/StoreCartDrawer'
 import { getStoreTemplateImageUrl } from '../features/store-templates/storeTemplateAssets'
+import { filterStoreListings, getStoreListingConditions, hasActiveStoreListingFilters } from '../features/store-templates/storeListingSearch'
 import { PILOT_MALL } from '../features/marketplace/storeLocations'
 import { STORE_ACCENT_PALETTE } from '../features/store-templates/storeTemplateSchema'
-import { getBoutiqueDepartmentSectionListings, getBoutiqueGridDepartments } from '../features/store-templates/boutiqueGridModel'
+import { getBoutiqueDepartmentSectionListings, getBoutiqueGridDepartments, type BoutiqueGridSortOrder } from '../features/store-templates/boutiqueGridModel'
 
 export type StorefrontLandingContent = Record<string, string | undefined>
 
@@ -51,6 +52,13 @@ export function StorefrontLandingTemplate({
 }: LandingProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [rating, setRating] = useState(0)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [departmentId, setDepartmentId] = useState('all')
+  const [condition, setCondition] = useState('all')
+  const [minPrice, setMinPrice] = useState('')
+  const [maxPrice, setMaxPrice] = useState('')
+  const [sort, setSort] = useState<BoutiqueGridSortOrder>('default')
   const departments = getBoutiqueGridDepartments(shop.collections || [], listings)
   const hasCartableItems = listings.some(listing => listing.listing_type !== 'service')
   const visibleDepartments = departments.slice(0, 3)
@@ -60,6 +68,11 @@ export function StorefrontLandingTemplate({
   const promoImage = fallback(content.promoImage, '/illustrations/banner_electronics.png')
   const storyImage = fallback(content.storyImage, '/illustrations/store_banner_electronics.png')
   const reviews = storeReviews.filter(review => (shop.storeId && review.storeId === shop.storeId) || review.targetUserId === shop.userId)
+  const filters = { query, departmentId, condition, minPrice, maxPrice, sort }
+  const filtersActive = hasActiveStoreListingFilters(filters)
+  const searchResults = filtersActive ? filterStoreListings(listings, filters) : []
+  const conditions = getStoreListingConditions(listings)
+  const clearSearch = () => { setQuery(''); setDepartmentId('all'); setCondition('all'); setMinPrice(''); setMaxPrice(''); setSort('default'); setSearchOpen(false) }
   const isOwner = Boolean(currentUserId) && currentUserId === shop.userId
   const care = shop.customerCare || {}
   const visitAddress = shop.address || PILOT_MALL
@@ -87,12 +100,47 @@ export function StorefrontLandingTemplate({
           )}
         </nav>
         <div className="landing-header-actions">
+          <button type="button" onClick={() => setSearchOpen(open => !open)} aria-label="Search this store" aria-expanded={searchOpen || filtersActive} title="Search"><span className="material-icons">search</span></button>
           {!preview && !isOwner && <button type="button" onClick={onOpenInfo} aria-label="Store information" title="Store information"><span className="material-icons">info_outline</span></button>}
           {hasCartableItems && <button className="landing-cart" type="button" onClick={onOpenCart} aria-label="Open cart"><span className="material-icons">shopping_bag</span><span>{cartCount}</span></button>}
         </div>
       </header>
 
-      <main>
+      {(searchOpen || filtersActive) && (
+        <form className="landing-search-panel" role="search" onSubmit={event => event.preventDefault()}>
+          <input type="search" autoFocus value={query} maxLength={80} placeholder={`Search ${shop.shopName}`} aria-label={`Search ${shop.shopName}`} onChange={event => setQuery(event.target.value)} />
+          {departments.length > 0 && (
+            <select value={departmentId} aria-label="Department" onChange={event => setDepartmentId(event.target.value)}>
+              <option value="all">All departments</option>
+              {departments.map(department => <option key={department.id} value={String(department.id)}>{department.name}</option>)}
+            </select>
+          )}
+          {conditions.length > 1 && (
+            <select value={condition} aria-label="Condition" onChange={event => setCondition(event.target.value)}>
+              <option value="all">Any condition</option>
+              {conditions.map(item => <option key={item} value={item}>{item}</option>)}
+            </select>
+          )}
+          <input type="number" min="0" step="any" inputMode="decimal" placeholder="Min K" aria-label="Minimum price" value={minPrice} onChange={event => setMinPrice(event.target.value)} />
+          <input type="number" min="0" step="any" inputMode="decimal" placeholder="Max K" aria-label="Maximum price" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} />
+          <select value={sort} aria-label="Sort" onChange={event => setSort(event.target.value as BoutiqueGridSortOrder)}>
+            <option value="default">Newest first</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+          </select>
+          <button type="button" onClick={clearSearch}>{filtersActive ? 'Clear' : 'Close'}</button>
+        </form>
+      )}
+
+      <main className={filtersActive ? 'landing-searching' : undefined}>
+        {filtersActive && (
+          <section className="landing-products landing-search-results" aria-live="polite">
+            <div className="landing-section-heading"><p>Search</p><h2>{searchResults.length} {searchResults.length === 1 ? 'item' : 'items'} found</h2></div>
+            {searchResults.length > 0
+              ? <div className="landing-search-grid">{searchResults.map(listing => <ListingCard key={listing.id} listing={listing} saved={savedIds.includes(String(listing.id))} onOpen={onOpenListing || (() => {})} onToggleSave={preview ? undefined : onToggleSave} />)}</div>
+              : <p className="landing-review-note">No items match your search. <button type="button" onClick={clearSearch}>Clear search</button></p>}
+          </section>
+        )}
         <section className="landing-hero" style={{ backgroundImage: `linear-gradient(rgba(20,16,12,.22), rgba(20,16,12,.28)), url("${heroImage}")` }}>
           <div className="landing-hero-copy">
             <p>{shop.shopName}</p>

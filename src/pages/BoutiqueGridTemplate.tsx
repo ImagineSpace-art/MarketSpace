@@ -12,6 +12,7 @@ import {
   getBoutiqueGridListings,
   type BoutiqueGridSortOrder,
 } from '../features/store-templates/boutiqueGridModel'
+import { filterStoreListings, getStoreListingConditions, hasActiveStoreListingFilters } from '../features/store-templates/storeListingSearch'
 
 export type BoutiqueGridContent = Record<string, string | undefined>
 
@@ -99,6 +100,10 @@ export function BoutiqueGridTemplate({
   const [selectedDepartment, setSelectedDepartment] = useState('all')
   const [sortOrder, setSortOrder] = useState<BoutiqueGridSortOrder>('default')
   const [catalogPage, setCatalogPage] = useState(1)
+  const [query, setQuery] = useState('')
+  const [condition, setCondition] = useState('all')
+  const [minPrice, setMinPrice] = useState('')
+  const [maxPrice, setMaxPrice] = useState('')
   const [rating, setRating] = useState(0)
   const reviews = storeReviews.filter(review => (shop.storeId && review.storeId === shop.storeId) || review.targetUserId === shop.userId)
   const isOwner = currentUserId === shop.userId && Boolean(currentUserId)
@@ -107,7 +112,13 @@ export function BoutiqueGridTemplate({
   const departments = getBoutiqueGridDepartments(shop.collections || [], listings)
   const visibleDepartments = departments.slice(0, 3)
   const overflowDepartments = departments.slice(visibleDepartments.length)
-  const allCatalogListings = getBoutiqueGridListings(listings, selectedDepartment, sortOrder)
+  const filters = { query, departmentId: selectedDepartment, condition, minPrice, maxPrice, sort: sortOrder }
+  const allCatalogListings = filterStoreListings(listings, filters)
+  const conditions = getStoreListingConditions(listings)
+  const filtersActive = hasActiveStoreListingFilters(filters)
+  const clearFilters = () => {
+    setQuery(''); setSelectedDepartment('all'); setCondition('all'); setMinPrice(''); setMaxPrice(''); setCatalogPage(1)
+  }
   const catalogPageSize = 12
   const catalogPageCount = Math.max(1, Math.ceil(allCatalogListings.length / catalogPageSize))
   const catalogListings = allCatalogListings.slice((catalogPage - 1) * catalogPageSize, catalogPage * catalogPageSize)
@@ -195,6 +206,17 @@ export function BoutiqueGridTemplate({
         </section>
 
         <section id="boutique-products" className="boutique-products-section">
+          <form className="boutique-search" role="search" onSubmit={event => { event.preventDefault(); scrollTo('boutique-products') }}>
+            <span className="material-icons" aria-hidden="true">search</span>
+            <input
+              type="search"
+              value={query}
+              maxLength={80}
+              placeholder={`Search ${shop.shopName}`}
+              aria-label={`Search ${shop.shopName}`}
+              onChange={event => { setQuery(event.target.value); setCatalogPage(1) }}
+            />
+          </form>
           <div className="boutique-catalog-toolbar">
             <div className="boutique-filter-dropdowns">
               <label>
@@ -204,6 +226,21 @@ export function BoutiqueGridTemplate({
                   {departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                 </select>
               </label>
+              {conditions.length > 1 && (
+                <label>
+                  <span>Condition</span>
+                  <select value={condition} onChange={event => { setCondition(event.target.value); setCatalogPage(1) }}>
+                    <option value="all">Any</option>
+                    {conditions.map(item => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+              )}
+              <label>
+                <span>Price (K)</span>
+                <input className="boutique-price-input" type="number" min="0" step="any" inputMode="decimal" placeholder="Min" aria-label="Minimum price" value={minPrice} onChange={event => { setMinPrice(event.target.value); setCatalogPage(1) }} />
+                <input className="boutique-price-input" type="number" min="0" step="any" inputMode="decimal" placeholder="Max" aria-label="Maximum price" value={maxPrice} onChange={event => { setMaxPrice(event.target.value); setCatalogPage(1) }} />
+              </label>
+              {filtersActive && <button type="button" className="boutique-clear-filters" onClick={clearFilters}>Clear</button>}
             </div>
             <label className="boutique-sort">
               <span className="visually-hidden">Sort products</span>
@@ -230,7 +267,8 @@ export function BoutiqueGridTemplate({
           {!catalogListings.length && (
             <div className="boutique-empty-state">
               <span className="material-icons">storefront</span>
-              <p>New items will appear here soon.</p>
+              <p>{filtersActive ? 'No items match your search.' : 'New items will appear here soon.'}</p>
+              {filtersActive && <button type="button" className="boutique-clear-filters" onClick={clearFilters}>Clear search and filters</button>}
             </div>
           )}
 
