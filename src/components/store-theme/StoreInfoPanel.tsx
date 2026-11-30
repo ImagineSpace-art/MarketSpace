@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { BusinessProfile } from '../../types'
 import { normalizeStorePolicies } from '../../utils/storePolicies'
+import { PILOT_MALL } from '../../features/marketplace/storeLocations'
 
 export interface StoreInfoPanelProps {
   isOpen: boolean
@@ -295,7 +296,7 @@ export function StoreInfoPanel({
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Location:</span>
-              <span style={{ fontWeight: 600 }}>{shop.address || 'Lusaka, Zambia'}</span>
+              <span style={{ fontWeight: 600 }}>{shop.address || PILOT_MALL}</span>
             </div>
 
             {care.hours && (

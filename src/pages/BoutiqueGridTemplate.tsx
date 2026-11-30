@@ -178,8 +178,7 @@ export function BoutiqueGridTemplate({
         {announcement && <div className="boutique-announcement">{announcement}</div>}
         <section className="boutique-hero boutique-catalog-banner" style={{ backgroundImage: `url("${bannerImage}")` }}>
           <div className="boutique-catalog-title">
-            <h1>{content.shopHeading || 'Shop'}</h1>
-            <p><button type="button" onClick={() => scrollTo('boutique-top')}>Home</button><span>/</span> {content.shopHeading || 'Shop'}</p>
+            <h1>{content.shopHeading || shop.shopName}</h1>
           </div>
           <div className="boutique-store-status">
             {shop.verifiedId && <span><span className="material-icons">verified</span> Identity verified</span>}
@@ -200,27 +199,15 @@ export function BoutiqueGridTemplate({
                   {departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                 </select>
               </label>
-              <span className="boutique-filter-static">Color</span>
-              <span className="boutique-filter-static">Size</span>
-              <span className="boutique-filter-static">Brand</span>
-              <label className="boutique-price-filter">
-                <span className="visually-hidden">Price order</span>
-                <select value={sortOrder} onChange={event => { setSortOrder(event.target.value as BoutiqueGridSortOrder); setCatalogPage(1) }}>
-                  <option value="default">Price</option>
-                  <option value="price-asc">Price: low to high</option>
-                  <option value="price-desc">Price: high to low</option>
-                </select>
-              </label>
             </div>
             <label className="boutique-sort">
               <span className="visually-hidden">Sort products</span>
               <select value={sortOrder} onChange={event => { setSortOrder(event.target.value as BoutiqueGridSortOrder); setCatalogPage(1) }}>
-                <option value="default">Default sorting</option>
+                <option value="default">Newest first</option>
                 <option value="price-asc">Price: low to high</option>
                 <option value="price-desc">Price: high to low</option>
               </select>
             </label>
-            <div className="boutique-view-controls" aria-hidden="true"><span className="active">▥</span><span>▦</span></div>
           </div>
 
           <div className="boutique-catalog-grid">
