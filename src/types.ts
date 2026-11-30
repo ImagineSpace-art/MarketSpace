@@ -211,23 +211,6 @@ export type StoreReview = {
   reply?: string
 }
 
-export type PaymentMethodItem = {
-  id: string
-  type: 'mobile_money' | 'card' | 'bank'
-  title: string
-  accountNumber: string
-  provider: string
-  isDefault?: boolean
-}
-
-export type NotificationConfig = {
-  email: boolean
-  push: boolean
-  sms: boolean
-  orders: boolean
-  promos: boolean
-}
-
 export type NotificationItem = {
   id: string | number
   user_id?: string | null

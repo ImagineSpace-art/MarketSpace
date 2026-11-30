@@ -1,6 +1,6 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { Listing, Profile, BusinessProfile, BusinessAd, PaymentMethodItem, NotificationConfig } from '../types'
+import type { Listing, Profile, BusinessProfile, BusinessAd } from '../types'
 import { SavedItemsPage, NotificationsPage } from './SavedNotificationsPage'
 import { ListingFormPage } from './ListingPage'
 import { StoreSetupPage } from './StoreSetupPage'
@@ -45,12 +45,7 @@ type ProfilePageProps = {
     globalRenewalFrequency?: 'daily' | 'weekly' | 'biweekly' | 'monthly'
     globalRenewalDay?: string
 
-    // Settings panel specific props
     activeSection: 'dashboard' | 'settings' | 'notifications' | 'create' | 'create-ad' | 'business-setup' | 'store-dashboard' | 'store-insights' | 'saved-listings'
-    theme: 'light' | 'dark'
-    locationString: string
-    onToggleTheme: () => void
-    onGoHome: () => void
 
     // Notifications panel specific props
     notifications: NotificationItem[]
@@ -103,15 +98,6 @@ type ProfilePageProps = {
     onToggleFollowStore?: (storeId: string) => void
     onToggleNotifyStore?: (storeId: string) => void
 
-    currency?: 'ZMW'
-    setCurrency?: (c: 'ZMW') => void
-    notificationsConfig?: NotificationConfig
-    setNotificationsConfig?: React.Dispatch<React.SetStateAction<NotificationConfig>>
-    blockedUserIds?: string[]
-    toggleBlockUser?: (userId: string) => void
-    paymentMethods?: PaymentMethodItem[]
-    addPaymentMethod?: (item: Omit<PaymentMethodItem, 'id'>) => void
-    removePaymentMethod?: (id: string) => void
     browsingHistory?: Array<{ id: number; title: string; price: number; image?: string; timestamp: string }>
     clearBrowsingHistory?: () => void
     searchHistory?: string[]

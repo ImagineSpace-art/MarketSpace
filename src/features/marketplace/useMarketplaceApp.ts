@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import { isListingExpired } from './listingExpiry'
 import { CATEGORY_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS } from './constants'
-import type { Listing, Profile, View, BusinessProfile, BusinessAd, StoreCollection, StoreReview, PaymentMethodItem, NotificationConfig, StoreTemplateContent, StoreTemplateId, ActiveVisibilityBoost } from '../../types'
+import type { Listing, Profile, View, BusinessProfile, BusinessAd, StoreCollection, StoreReview, StoreTemplateContent, StoreTemplateId, ActiveVisibilityBoost } from '../../types'
 import { logAnalyticsEvent, toggleStoreFollowInDb } from '../../services/analytics'
 import { getFunctionErrorMessage } from '../../utils/functionError'
 import { getBoostViewerKey, getBoostViewerLocation, isBoostAudienceMatch, recordBoostEvent } from '../../utils/visibilityBoosts'
@@ -190,15 +190,6 @@ export interface MarketplaceAppModel {
   storeReviews: StoreReview[]
   addStoreReview: (storeId: string | null, rating: number, comment: string, targetUserId?: string | null) => void
   replyToStoreReview: (reviewId: string, replyText: string) => void
-  currency: 'ZMW' | 'USD' | 'EUR'
-  setCurrency: Dispatch<SetStateAction<'ZMW' | 'USD' | 'EUR'>>
-  notificationsConfig: NotificationConfig
-  setNotificationsConfig: Dispatch<SetStateAction<NotificationConfig>>
-  blockedUserIds: string[]
-  toggleBlockUser: (userId: string) => void
-  paymentMethods: PaymentMethodItem[]
-  addPaymentMethod: (item: Omit<PaymentMethodItem, 'id'>) => void
-  removePaymentMethod: (id: string) => void
   browsingHistory: Array<{ id: number; title: string; price: number; image?: string; timestamp: string }>
   clearBrowsingHistory: () => void
   searchHistory: string[]
@@ -217,6 +208,13 @@ type ListingRow = Listing & {
 }
 
 type ProfileSummary = Pick<Profile, 'user_id' | 'username'>
+
+const OBSOLETE_SETTINGS_STORAGE_KEYS = [
+  'marketspace-currency',
+  'marketspace-payment-methods',
+  'marketspace-notifications-config',
+  'marketspace-blocked-user-ids',
+] as const
 
 function getStoredTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined') {
@@ -477,65 +475,16 @@ export function useMarketplaceApp(): MarketplaceAppModel {
     return stored ? JSON.parse(stored) : []
   })
 
-  const [currency, setCurrency] = useState<'ZMW' | 'USD' | 'EUR'>(() => {
-    if (typeof window === 'undefined') return 'ZMW'
-    return (window.localStorage.getItem('marketspace-currency') as any) || 'ZMW'
-  })
-
   useEffect(() => {
-    window.localStorage.setItem('marketspace-currency', currency)
-  }, [currency])
-
-  const [notificationsConfig, setNotificationsConfig] = useState<NotificationConfig>(() => {
-    if (typeof window === 'undefined') return { email: true, push: true, sms: false, orders: true, promos: false }
-    const stored = window.localStorage.getItem('marketspace-notifications-config')
-    return stored ? JSON.parse(stored) : { email: true, push: true, sms: false, orders: true, promos: false }
-  })
-
-  useEffect(() => {
-    window.localStorage.setItem('marketspace-notifications-config', JSON.stringify(notificationsConfig))
-  }, [notificationsConfig])
-
-  const [blockedUserIds, setBlockedUserIds] = useState<string[]>(() => {
-    if (typeof window === 'undefined') return []
-    const stored = window.localStorage.getItem('marketspace-blocked-user-ids')
-    return stored ? JSON.parse(stored) : []
-  })
-
-  useEffect(() => {
-    window.localStorage.setItem('marketspace-blocked-user-ids', JSON.stringify(blockedUserIds))
-  }, [blockedUserIds])
-
-  const toggleBlockUser = (targetUserId: string) => {
-    setBlockedUserIds((prev) =>
-      prev.includes(targetUserId) ? prev.filter((id) => id !== targetUserId) : [...prev, targetUserId]
-    )
-    setMessage(blockedUserIds.includes(targetUserId) ? 'User unblocked' : 'User blocked')
-  }
-
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodItem[]>(() => {
-    if (typeof window === 'undefined') return []
-    const stored = window.localStorage.getItem('marketspace-payment-methods')
-    return stored ? JSON.parse(stored) : []
-  })
-
-  useEffect(() => {
-    window.localStorage.setItem('marketspace-payment-methods', JSON.stringify(paymentMethods))
-  }, [paymentMethods])
-
-  const addPaymentMethod = (item: Omit<PaymentMethodItem, 'id'>) => {
-    const newItem: PaymentMethodItem = {
-      ...item,
-      id: 'p-' + Date.now(),
+    if (typeof window === 'undefined') return
+    for (const key of OBSOLETE_SETTINGS_STORAGE_KEYS) {
+      try {
+        window.localStorage.removeItem(key)
+      } catch (error) {
+        console.error(`Could not clear obsolete settings data from local storage (${key}).`, error)
+      }
     }
-    setPaymentMethods((prev) => [...prev, newItem])
-    setMessage('Payment method added')
-  }
-
-  const removePaymentMethod = (id: string) => {
-    setPaymentMethods((prev) => prev.filter((p) => p.id !== id))
-    setMessage('Payment method removed')
-  }
+  }, [])
 
   const [browsingHistory, setBrowsingHistory] = useState<Array<{ id: number; title: string; price: number; image?: string; timestamp: string }>>(() => {
     if (typeof window === 'undefined') return []
@@ -2340,15 +2289,6 @@ export function useMarketplaceApp(): MarketplaceAppModel {
     storeReviews,
     addStoreReview,
     replyToStoreReview,
-    currency,
-    setCurrency,
-    notificationsConfig,
-    setNotificationsConfig,
-    blockedUserIds,
-    toggleBlockUser,
-    paymentMethods,
-    addPaymentMethod,
-    removePaymentMethod,
     browsingHistory,
     clearBrowsingHistory,
     searchHistory,

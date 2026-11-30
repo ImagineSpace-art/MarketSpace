@@ -1,24 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
-import type { PaymentMethodItem, NotificationConfig } from '../types'
-import type { Listing, BusinessProfile } from '../types'
+import type { Listing, BusinessProfile, Profile } from '../types'
 import { SettingsNavigation } from '../components/SettingsNavigation'
 import { DestructiveActionDialog } from '../components/DestructiveActionDialog'
 import { SellerVerificationSubmission } from '../components/SellerVerificationSubmission'
+import { getPasswordChangeValidationError } from '../utils/passwordValidation'
+import { formatZambianPhoneNumber } from '../utils/zambianPhoneNumber'
 
 type SettingsPageProps = {
     theme: 'light' | 'dark'
-    location: string
+    profile: Profile | null
     onToggleTheme: () => void
-    onGoHome: () => void
-    notificationsConfig: NotificationConfig
-    setNotificationsConfig: React.Dispatch<React.SetStateAction<NotificationConfig>>
-    blockedUserIds: string[]
-    toggleBlockUser: (userId: string) => void
-    paymentMethods: PaymentMethodItem[]
-    addPaymentMethod: (item: Omit<PaymentMethodItem, 'id'>) => void
-    removePaymentMethod: (id: string) => void
     browsingHistory: Array<{ id: number; title: string; price: number; image?: string; timestamp: string }>
     clearBrowsingHistory: () => void
     searchHistory: string[]
@@ -40,16 +33,8 @@ type SettingsPageProps = {
 
 export function SettingsPage({
     theme,
-    location,
+    profile,
     onToggleTheme,
-    onGoHome,
-    notificationsConfig,
-    setNotificationsConfig,
-    blockedUserIds,
-    toggleBlockUser,
-    paymentMethods,
-    addPaymentMethod,
-    removePaymentMethod,
     browsingHistory,
     clearBrowsingHistory,
     searchHistory,
@@ -70,6 +55,8 @@ export function SettingsPage({
 }: SettingsPageProps) {
     const { category = 'account' } = useParams<{ category?: string }>()
     const activeTab = category.toLowerCase()
+    const profileName = profile?.username?.trim()
+    const profilePhone = formatZambianPhoneNumber(profile?.phone_number)
     const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false)
     const [isDesktopNavigationCollapsed, setIsDesktopNavigationCollapsed] = useState(false)
     const [destructiveAction, setDestructiveAction] = useState<'disable-store' | 'restore-store' | 'delete-store' | 'delete-account' | null>(null)
@@ -79,21 +66,10 @@ export function SettingsPage({
     const [passwordCurrent, setPasswordCurrent] = useState('')
     const [passwordNew, setPasswordNew] = useState('')
     const [passwordConfirm, setPasswordConfirm] = useState('')
-    const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
     const [accountMsg, setAccountMsg] = useState('')
-
-    // Payment Form state
-    const [payType, setPayType] = useState<'mobile_money' | 'card' | 'bank'>('mobile_money')
-    const [payTitle, setPayTitle] = useState('')
-    const [payAcc, setPayAcc] = useState('')
-    const [payProvider, setPayProvider] = useState('Airtel Zambia')
-    const [paymentFormError, setPaymentFormError] = useState('')
-
-    // Audience Visibility toggles
-    const [publicProfile, setPublicProfile] = useState(true)
-    const [showPhone, setShowPhone] = useState(true)
-    const [showEmail, setShowEmail] = useState(false)
-    const [searchIndexable, setSearchIndexable] = useState(true)
+    const [accountMsgIsError, setAccountMsgIsError] = useState(false)
+    const [passwordBusy, setPasswordBusy] = useState(false)
+    const [otherSessionsBusy, setOtherSessionsBusy] = useState(false)
 
     // Legal Document Tab
     const [legalTab, setLegalTab] = useState<'tos' | 'privacy' | 'buyer'>('tos')
@@ -120,58 +96,66 @@ export function SettingsPage({
         return () => { active = false }
     }, [activeTab, legalTab])
 
-    const handlePasswordChange = (e: FormEvent) => {
+    const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        if (!passwordCurrent || !passwordNew || !passwordConfirm) return
-        if (passwordNew !== passwordConfirm) {
-            setAccountMsg('Error: New passwords do not match!')
+        const validationError = getPasswordChangeValidationError(passwordCurrent, passwordNew, passwordConfirm)
+        if (validationError) {
+            setAccountMsg(validationError)
+            setAccountMsgIsError(true)
             return
         }
-        setAccountMsg('Password changed successfully!')
-        setPasswordCurrent('')
-        setPasswordNew('')
-        setPasswordConfirm('')
-        setTimeout(() => setAccountMsg(''), 3000)
+        setAccountMsg('')
+        setAccountMsgIsError(false)
+        setPasswordBusy(true)
+        try {
+            const { data: { user }, error: userError } = await supabase.auth.getUser()
+            if (userError || !user?.email) {
+                throw new Error('Your account session could not be verified. Sign in again and retry.')
+            }
+
+            const { error: currentPasswordError } = await supabase.auth.signInWithPassword({
+                email: user.email,
+                password: passwordCurrent,
+            })
+            if (currentPasswordError) {
+                throw new Error(currentPasswordError.status === 400
+                    ? 'Your current password is incorrect.'
+                    : 'The current password could not be verified. Please try again.')
+            }
+
+            const { error: updateError } = await supabase.auth.updateUser({ password: passwordNew })
+            if (updateError) throw new Error(updateError.message)
+
+            setPasswordCurrent('')
+            setPasswordNew('')
+            setPasswordConfirm('')
+            setAccountMsg('Your password has been updated.')
+        } catch (error) {
+            setAccountMsg(error instanceof Error ? error.message : 'Your password could not be updated. Please try again.')
+            setAccountMsgIsError(true)
+        } finally {
+            setPasswordBusy(false)
+        }
     }
 
-    const handleAddPaymentSubmit = (e: FormEvent) => {
-        e.preventDefault()
-        setPaymentFormError('')
-        const account = payAcc.replace(/[\s-]/g, '')
-        const accountValid = payType === 'mobile_money'
-            ? /^(?:\+?260)?[0-9]{9}$/.test(account)
-            : payType === 'card'
-                ? /^[0-9]{12,19}$/.test(account)
-                : /^[0-9]{5,30}$/.test(account)
-        if (!payTitle.trim() || payTitle.trim().length > 100 || !payProvider.trim() || payProvider.trim().length > 80) {
-            setPaymentFormError('Enter an account title and provider within the allowed length.')
-            return
+    const handleSignOutOtherDevices = async () => {
+        if (otherSessionsBusy || !window.confirm('Sign out of all your other devices? This device will stay signed in.')) return
+        setAccountMsg('')
+        setAccountMsgIsError(false)
+        setOtherSessionsBusy(true)
+        try {
+            const { error } = await supabase.auth.signOut({ scope: 'others' })
+            if (error) throw new Error(error.message)
+            setAccountMsg('You have been signed out of your other devices.')
+        } catch (error) {
+            setAccountMsg(error instanceof Error
+                ? `Could not sign out of other devices: ${error.message}`
+                : 'Could not sign out of other devices. Please try again.')
+            setAccountMsgIsError(true)
+        } finally {
+            setOtherSessionsBusy(false)
         }
-        if (!accountValid) {
-            setPaymentFormError(payType === 'mobile_money'
-                ? 'Enter a 9-digit Zambian mobile money number, optionally prefixed by +260.'
-                : payType === 'card'
-                    ? 'Enter a card number containing 12 to 19 digits.'
-                    : 'Enter a bank account number containing 5 to 30 digits.')
-            return
-        }
-        addPaymentMethod({
-            type: payType,
-            title: payTitle,
-            accountNumber: account,
-            provider: payProvider,
-        })
-        setPayTitle('')
-        setPayAcc('')
     }
-
-    const notificationOptions: Array<{ key: keyof NotificationConfig; label: string; desc: string }> = [
-        { key: 'email', label: 'Email Notifications', desc: 'Receive message alerts and order updates via email' },
-        { key: 'push', label: 'Browser Push Notifications', desc: 'Get instant pop-up alerts on desktop/mobile' },
-        { key: 'sms', label: 'SMS Text Alerts', desc: 'Get text notifications for high-priority inquiries' },
-        { key: 'orders', label: 'Order & Purchase Updates', desc: 'Alerts when someone requests or buys your listings' },
-        { key: 'promos', label: 'Promotional & Store Updates', desc: 'News on feature updates and seller tips' },
-    ]
 
     return (
         <div className="section-card settings-page">
@@ -198,7 +182,7 @@ export function SettingsPage({
                 </button>
                 <div>
                     <h2>Settings & Account Preferences</h2>
-                    <p>Manage your account security, notification alerts, payment methods, and legal policies.</p>
+                    <p>Manage your account security, preferences, activity, and data.</p>
                 </div>
             </div>
 
@@ -229,35 +213,44 @@ export function SettingsPage({
                 </aside>
                 <main className="settings-content">
 
-            {/* 1. ACCOUNT SUB-PAGE */}
+            {/* Account */}
             {(!activeTab || activeTab === 'account') && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
                         <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Personal Information</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+                        <dl style={{ display: 'grid', gap: '12px', margin: '12px 0 0' }}>
                             <div>
-                                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Registered Email</span>
-                                <p style={{ margin: '2px 0 0 0', fontWeight: 600 }}>{userEmail}</p>
+                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Registered email</dt>
+                                <dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{userEmail}</dd>
                             </div>
-                        </div>
+                            {profileName && (
+                                <div>
+                                    <dt style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Full name</dt>
+                                    <dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{profileName}</dd>
+                                </div>
+                            )}
+                            {profilePhone && (
+                                <div>
+                                    <dt style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Phone</dt>
+                                    <dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{profilePhone}</dd>
+                                </div>
+                            )}
+                        </dl>
                     </div>
 
                     {!businessProfile && <SellerVerificationSubmission />}
 
                     <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
                         <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Password & Security</h3>
-                        {accountMsg && (
-                            <div style={{ background: accountMsg.startsWith('Error') ? '#fef2f2' : '#e2f0d9', color: accountMsg.startsWith('Error') ? '#ef4444' : '#385723', padding: '10px', borderRadius: '8px', marginBottom: '12px', fontSize: '0.9rem', border: accountMsg.startsWith('Error') ? '1px solid #fca5a5' : 'none' }}>
-                                {accountMsg}
-                            </div>
-                        )}
-                        <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+                        <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '12px', marginTop: '12px' }}>
                             <input
                                 type="password"
                                 placeholder="Current Password"
                                 value={passwordCurrent}
                                 onChange={(e) => setPasswordCurrent(e.target.value)}
-                                style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
+                                autoComplete="current-password"
+                                disabled={passwordBusy}
+                                style={{ width: '100%', maxWidth: '420px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
                                 required
                             />
                             <input
@@ -265,7 +258,10 @@ export function SettingsPage({
                                 placeholder="New Password"
                                 value={passwordNew}
                                 onChange={(e) => setPasswordNew(e.target.value)}
-                                style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
+                                autoComplete="new-password"
+                                maxLength={72}
+                                disabled={passwordBusy}
+                                style={{ width: '100%', maxWidth: '420px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
                                 required
                             />
                             <input
@@ -273,38 +269,39 @@ export function SettingsPage({
                                 placeholder="Confirm New Password"
                                 value={passwordConfirm}
                                 onChange={(e) => setPasswordConfirm(e.target.value)}
-                                style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
+                                autoComplete="new-password"
+                                maxLength={72}
+                                disabled={passwordBusy}
+                                style={{ width: '100%', maxWidth: '420px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}
                                 required
                             />
-                            <button className="primary-btn compact-btn" type="submit" style={{ alignSelf: 'flex-start' }}>Update Password</button>
+                            <button className="primary-btn compact-btn" type="submit" disabled={passwordBusy}>
+                                {passwordBusy ? 'Updating…' : 'Update Password'}
+                            </button>
                         </form>
-                    </div>
-
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Two-Factor Authentication (2FA)</h3>
-                        <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>Add an extra layer of protection to your account with SMS or authenticator app codes.</p>
-                        <button
-                            className={twoFactorEnabled ? "secondary-btn compact-btn" : "primary-btn compact-btn"}
-                            onClick={() => setTwoFactorEnabled(!twoFactorEnabled)}
-                            style={{ marginTop: '8px' }}
-                        >
-                            {twoFactorEnabled ? 'Disable 2FA' : 'Enable 2FA Protection'}
-                        </button>
-                    </div>
-
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Active Sessions & Devices</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem', padding: '8px', background: 'var(--surface)', borderRadius: '8px' }}>
-                                <div>
-                                    <strong>Windows PC • Chrome Browser</strong>
-                                    <div style={{ fontSize: '0.75rem', color: '#10b981' }}>Current Active Session (Lusaka, ZM)</div>
-                                </div>
-                                <span className="badge" style={{ background: '#10b981', color: 'white' }}>Online</span>
-                            </div>
+                        <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', margin: '10px 0' }}>
+                            Forgot your password? <Link to="/login?forgotPassword=1">Request a reset link</Link>.
+                        </p>
+                        <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px', marginTop: '14px' }}>
+                            <h4 style={{ margin: '0 0 6px' }}>Other devices</h4>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0 0 10px' }}>
+                                Sign out of other sessions while keeping this device signed in.
+                            </p>
+                            <button
+                                type="button"
+                                className="secondary-btn compact-btn"
+                                disabled={otherSessionsBusy}
+                                onClick={() => void handleSignOutOtherDevices()}
+                            >
+                                {otherSessionsBusy ? 'Signing out…' : 'Sign out of other devices'}
+                            </button>
                         </div>
+                        {accountMsg && (
+                            <p role={accountMsgIsError ? 'alert' : 'status'} style={{ marginBottom: 0, marginTop: '12px', color: accountMsgIsError ? 'var(--danger)' : 'var(--success)' }}>
+                                {accountMsg}
+                            </p>
+                        )}
                     </div>
-
                 </div>
             )}
 
@@ -378,19 +375,6 @@ export function SettingsPage({
                                 <span className="material-icons" style={{ fontSize: '18px' }}>{theme === 'light' ? 'dark_mode' : 'light_mode'}</span>
                                 {theme === 'light' ? 'Dark mode' : 'Light mode'}
                             </button>
-                        </div>
-                    </div>
-
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Location & Currency</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '12px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div>
-                                    <h4 style={{ margin: 0 }}>Primary Marketplace Location</h4>
-                                    <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.85rem' }}>Currently set to {location}</p>
-                                </div>
-                                <button className="secondary-btn compact-btn" onClick={onGoHome}>Change City</button>
-                            </div>
                         </div>
                     </div>
 
@@ -473,131 +457,10 @@ export function SettingsPage({
                         </div>
                     </div>
 
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Notification Preferences</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-                            {notificationOptions.map((item) => (
-                                <label key={item.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                                    <div>
-                                        <strong style={{ fontSize: '0.9rem' }}>{item.label}</strong>
-                                        <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.8rem' }}>{item.desc}</p>
-                                    </div>
-                                    <input
-                                        type="checkbox"
-                                        checked={notificationsConfig[item.key]}
-                                        onChange={(e) => setNotificationsConfig({ ...notificationsConfig, [item.key]: e.target.checked })}
-                                        style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                                    />
-                                </label>
-                            ))}
-                        </div>
-                    </div>
                 </div>
             )}
 
-            {/* 3. AUDIENCE & VISIBILITY SUB-PAGE */}
-            {activeTab === 'audience' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Profile & Storefront Visibility</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '12px' }}>
-                            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-                                <div>
-                                    <strong style={{ fontSize: '0.9rem' }}>Public Seller Profile</strong>
-                                    <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.8rem' }}>Allow marketplace users to find your profile and storefront in search.</p>
-                                </div>
-                                <input type="checkbox" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} style={{ width: '18px', height: '18px' }} />
-                            </label>
-
-                            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                                <div>
-                                    <strong style={{ fontSize: '0.9rem' }}>Display Mobile Number on Listings</strong>
-                                    <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.8rem' }}>Show your mobile number to buyers in the listing details.</p>
-                                </div>
-                                <input type="checkbox" checked={showPhone} onChange={(e) => setShowPhone(e.target.checked)} style={{ width: '18px', height: '18px' }} />
-                            </label>
-
-                            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                                <div>
-                                    <strong style={{ fontSize: '0.9rem' }}>Display Email on Profile</strong>
-                                    <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.8rem' }}>Make your email visible to visitors on your seller profile page.</p>
-                                </div>
-                                <input type="checkbox" checked={showEmail} onChange={(e) => setShowEmail(e.target.checked)} style={{ width: '18px', height: '18px' }} />
-                            </label>
-
-                            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                                <div>
-                                    <strong style={{ fontSize: '0.9rem' }}>Search Engine Indexing</strong>
-                                    <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.8rem' }}>Allow Google and web search engines to index your store catalog.</p>
-                                </div>
-                                <input type="checkbox" checked={searchIndexable} onChange={(e) => setSearchIndexable(e.target.checked)} style={{ width: '18px', height: '18px' }} />
-                            </label>
-                        </div>
-                    </div>
-
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Blocked Accounts</h3>
-                        <p className="text-muted" style={{ fontSize: '0.85rem' }}>Blocked users cannot message you or view your seller listings.</p>
-                        {blockedUserIds.length === 0 ? (
-                            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginTop: '10px' }}>You have not blocked any accounts.</p>
-                        ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px' }}>
-                                {blockedUserIds.map((id) => (
-                                    <div key={id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', background: 'var(--surface)', borderRadius: '8px' }}>
-                                        <span>User ID: {id}</span>
-                                        <button className="secondary-btn compact-btn" onClick={() => toggleBlockUser(id)}>Unblock</button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* 4. PAYMENTS & PAYOUTS SUB-PAGE */}
-            {activeTab === 'payments' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Saved Payment Methods & Payout Wallets</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
-                            {paymentMethods.map((pm) => (
-                                <div key={pm.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--surface)', borderRadius: '8px', border: '1px solid var(--border)' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                        <span className="material-icons" style={{ fontSize: '24px', color: 'var(--primary)' }}>
-                                            {pm.type === 'mobile_money' ? 'smartphone' : 'credit_card'}
-                                        </span>
-                                        <div>
-                                            <strong style={{ fontSize: '0.92rem' }}>{pm.title} ({pm.provider})</strong>
-                                            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{pm.accountNumber} {pm.isDefault && '• Primary Payout'}</div>
-                                        </div>
-                                    </div>
-                                    <button className="secondary-btn compact-btn delete-btn" onClick={() => removePaymentMethod(pm.id)}>Remove</button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem' }}>Add New Payment Method</h3>
-                        <form onSubmit={handleAddPaymentSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                                <select value={payType} onChange={(e) => setPayType(e.target.value as PaymentMethodItem['type'])} style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
-                                    <option value="mobile_money">Mobile Money Wallet</option>
-                                    <option value="card">Debit / Credit Card</option>
-                                    <option value="bank">Bank Account</option>
-                                </select>
-                                <input value={payProvider} onChange={(e) => setPayProvider(e.target.value)} placeholder="Provider (e.g. Airtel, MTN, Zanaco)" maxLength={80} required style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
-                            </div>
-                            <input value={payTitle} onChange={(e) => setPayTitle(e.target.value)} placeholder="Account Title (e.g. Personal Airtel Wallet)" maxLength={100} required style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
-                            <input value={payAcc} onChange={(e) => setPayAcc(e.target.value)} type="text" inputMode={payType === 'mobile_money' ? 'tel' : 'numeric'} maxLength={30} placeholder={payType === 'mobile_money' ? '9-digit number or +260...' : payType === 'card' ? '12–19 digit card number' : '5–30 digit account number'} required style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
-                            {paymentFormError && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{paymentFormError}</p>}
-                            <button className="primary-btn compact-btn" type="submit" style={{ alignSelf: 'flex-start' }}>Save Payment Method</button>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* 5. YOUR ACTIVITY SUB-PAGE */}
+            {/* Activity */}
             {activeTab === 'activity' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     <div className="setting-box" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
@@ -664,18 +527,15 @@ export function SettingsPage({
                         {legalTab === 'privacy' && (
                             <div>
                                 <h3 style={{ marginTop: 0 }}>Privacy Policy & Data Security</h3>
-                                <p>We respect your privacy. We collect minimal personal data necessary to facilitate account login, store profiles, and buyer-seller chat communication.</p>
-                                <p>Your password is cryptographically encrypted. We do not sell your personal information or contact details to third parties.</p>
-                                <button className="primary-btn compact-btn" onClick={() => alert('Data archive download initiated')} style={{ marginTop: '12px' }}>
-                                    Download My Data Archive (.JSON)
-                                </button>
+                                <p>MarketSpace stores your email, name, phone number, and store details to provide the service. ID and business documents submitted for verification are kept in private storage and are visible only to authorized moderators.</p>
+                                <p>MarketSpace does not handle payments. Buyers and sellers arrange payment directly with each other.</p>
                             </div>
                         )}
                         {legalTab === 'buyer' && (
                             <div>
                                 <h3 style={{ marginTop: 0 }}>Buyer & Seller Protection Guidelines</h3>
-                                <p>Always inspect items in person when meeting sellers for local transactions. Verify mobile money payment receipts before releasing physical goods.</p>
-                                <p>Use MarketSpace direct messaging to maintain a clear record of purchase inquiries, agreed prices, and pickup locations.</p>
+                                <p>MarketSpace does not collect or process transaction payments. Buyers and sellers pay each other directly and should confirm payment independently.</p>
+                                <p>For in-person transactions, inspect items and meet in a safe public area at Iringa Mall. MarketSpace cannot guarantee the outcome of a transaction.</p>
                             </div>
                         )}
                     </div>

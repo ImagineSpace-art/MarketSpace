@@ -35,3 +35,17 @@ export function validatePassword(password: string): PasswordValidationResult {
     hasSymbol,
   }
 }
+
+export function getPasswordChangeValidationError(
+  currentPassword: string,
+  newPassword: string,
+  confirmation: string,
+): string | null {
+  if (!currentPassword) return 'Enter your current password.'
+  if (!newPassword) return 'Enter a new password.'
+  if (!confirmation) return 'Confirm your new password.'
+  if (newPassword !== confirmation) return 'The new passwords do not match.'
+  if (newPassword === currentPassword) return 'Your new password must be different from your current password.'
+  if (!validatePassword(newPassword).isValid) return 'Choose a new password that meets all password requirements.'
+  return null
+}

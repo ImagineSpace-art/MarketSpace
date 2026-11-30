@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { validatePassword } from '../utils/passwordValidation'
 import { supabase } from '../lib/supabaseClient'
 import { TurnstileCaptcha } from '../components/TurnstileCaptcha'
@@ -49,13 +49,15 @@ export function AuthPage({
   onLogout,
   onGoProfile,
 }: AuthPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const forgotPasswordRequested = searchParams.get('forgotPassword') === '1'
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
   const [localError, setLocalError] = useState('')
-  const [forgotModalOpen, setForgotModalOpen] = useState(false)
-  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotModalOpen, setForgotModalOpen] = useState(forgotPasswordRequested)
+  const [forgotEmail, setForgotEmail] = useState(forgotPasswordRequested ? userEmail : '')
   const [forgotSent, setForgotSent] = useState(false)
   const [forgotBusy, setForgotBusy] = useState(false)
   const [forgotError, setForgotError] = useState('')
@@ -111,16 +113,20 @@ export function AuthPage({
     if (!email || forgotBusy) return
     setForgotError('')
     setForgotBusy(true)
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    })
-    setForgotBusy(false)
-    if (error) {
-      setForgotError(error.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'The reset email could not be sent. Please try again.')
-      return
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
+      if (error) {
+        setForgotError(error.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'The reset email could not be sent. Please try again.')
+        return
+      }
+      setForgotSent(true)
+    } catch (error) {
+      setForgotError(error instanceof Error ? error.message : 'The reset email could not be sent. Please try again.')
+    } finally {
+      setForgotBusy(false)
     }
-    // The same message is shown whether or not the address has an account.
-    setForgotSent(true)
   }
 
   const closeForgotModal = () => {
@@ -128,9 +134,14 @@ export function AuthPage({
     setForgotSent(false)
     setForgotError('')
     setForgotEmail('')
+    if (forgotPasswordRequested) {
+      const nextSearchParams = new URLSearchParams(searchParams)
+      nextSearchParams.delete('forgotPassword')
+      setSearchParams(nextSearchParams, { replace: true })
+    }
   }
 
-  if (isSignedIn) {
+  if (isSignedIn && !forgotPasswordRequested) {
     return (
       <div className="golden-auth-page-wrapper">
         <style>{`

@@ -820,10 +820,6 @@ export function AppContent() {
                 globalRenewalFrequency={app.globalRenewalFrequency}
                 globalRenewalDay={app.globalRenewalDay}
                 onSaveStoreTemplate={(content: Record<string, unknown>, departments?: Array<{ name: string; image?: string }>, templateId: 'boutique-grid' | 'storefront-landing' = 'boutique-grid') => app.handleSaveStoreTemplate(templateId, content, departments)}
-                theme={theme}
-                locationString="Lusaka"
-                onToggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-                onGoHome={() => navigate('/')}
                 notifications={notifications}
                 onMarkAllRead={markAllRead}
                 onMarkNotificationRead={markNotificationRead}
@@ -832,15 +828,6 @@ export function AppContent() {
                 onSaveAd={saveAd}
                 onUpdateAdStatus={updateAdStatus}
                 onDeleteAd={app.deleteAd}
-                currency={app.currency}
-                setCurrency={app.setCurrency}
-                notificationsConfig={app.notificationsConfig}
-                setNotificationsConfig={app.setNotificationsConfig}
-                blockedUserIds={app.blockedUserIds}
-                toggleBlockUser={app.toggleBlockUser}
-                paymentMethods={app.paymentMethods}
-                addPaymentMethod={app.addPaymentMethod}
-                removePaymentMethod={app.removePaymentMethod}
                 browsingHistory={app.browsingHistory}
                 clearBrowsingHistory={app.clearBrowsingHistory}
                 searchHistory={app.searchHistory}
@@ -898,16 +885,8 @@ export function AppContent() {
               session ? (
                 <SettingsPage
                   theme={theme}
-                  location="Lusaka"
+                  profile={profile}
                   onToggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-                  onGoHome={() => navigate('/')}
-                  notificationsConfig={app.notificationsConfig}
-                  setNotificationsConfig={app.setNotificationsConfig}
-                  blockedUserIds={app.blockedUserIds}
-                  toggleBlockUser={app.toggleBlockUser}
-                  paymentMethods={app.paymentMethods}
-                  addPaymentMethod={app.addPaymentMethod}
-                  removePaymentMethod={app.removePaymentMethod}
                   browsingHistory={app.browsingHistory}
                   clearBrowsingHistory={app.clearBrowsingHistory}
                   searchHistory={app.searchHistory}
