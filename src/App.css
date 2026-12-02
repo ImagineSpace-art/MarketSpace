@@ -6,7 +6,7 @@
     --text: #0f172a;
     --text-secondary: #334155;
     --text-muted: #526174;
-    --border: #94a3b8;
+    --border: #64748b;
     --shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 }
 
@@ -18,7 +18,7 @@
     --text: #f8fafc;
     --text-secondary: #d3deeb;
     --text-muted: #a9b8cb;
-    --border: #52647a;
+    --border: #7f93ad;
     --shadow: 0 16px 38px rgba(2, 6, 23, 0.55);
 }
 
@@ -6411,3 +6411,49 @@ select:disabled {
 .guided-tour-skip { background: none; border: none; color: #6b7280; font-size: 0.82rem; cursor: pointer; padding: 6px 0; }
 .guided-tour-btn { border: 1px solid #d1d5db; background: #ffffff; color: #111827; border-radius: 8px; padding: 7px 14px; font-weight: 700; font-size: 0.84rem; cursor: pointer; }
 .guided-tour-btn.primary { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+
+/* Affordance layer: everything clickable must look clickable (WCAG 1.4.11, 3:1 borders) */
+.secondary-btn,
+.ghost-btn {
+    border: 1.5px solid var(--border);
+}
+.secondary-btn:hover,
+.ghost-btn:hover {
+    background: var(--surface);
+    border-color: var(--text);
+}
+.secondary-btn:disabled,
+.ghost-btn:disabled,
+.primary-btn:disabled,
+button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+button:not(:disabled),
+a[href],
+select,
+summary,
+[role="button"] {
+    cursor: pointer;
+}
+/* Text links inside content are underlined; navigation links keep their own pill or button style */
+main p a,
+main li a,
+main td a,
+main label a,
+a:not([class]):not([style]) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+/* Text buttons that were styled as bare text get an outline; icon-only buttons keep their round look */
+button[style*="background: none"]:not(.header-icon-link):not(:has(.material-icons)),
+button[style*="background: transparent"]:not(.header-icon-link):not(:has(.material-icons)) {
+    border: 1.5px solid var(--border) !important;
+    padding: 6px 12px;
+}
+.header-icon-link {
+    border: 1.5px solid #64748b;
+}
+.header-icon-link:hover {
+    border-color: #0f172a;
+}

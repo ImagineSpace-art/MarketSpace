@@ -205,7 +205,7 @@ export function Shell({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  border: location.pathname === '/' || location.pathname === '/discovery' ? '1px solid #111827' : '1px solid transparent',
+                  border: location.pathname === '/' || location.pathname === '/discovery' ? '1px solid #111827' : '1px solid #64748b',
                   color: location.pathname === '/' || location.pathname === '/discovery' ? '#111827' : '#4b5563',
                   background: location.pathname === '/' || location.pathname === '/discovery' ? '#f3f4f6' : 'transparent',
                   padding: '5px 12px',
@@ -225,7 +225,7 @@ export function Shell({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  border: location.pathname === '/browse' ? '1px solid #111827' : '1px solid transparent',
+                  border: location.pathname === '/browse' ? '1px solid #111827' : '1px solid #64748b',
                   color: location.pathname === '/browse' ? '#111827' : '#4b5563',
                   background: location.pathname === '/browse' ? '#f3f4f6' : 'transparent',
                   padding: '5px 12px',
@@ -246,7 +246,7 @@ export function Shell({
                   display: 'inline-flex',
                   alignItems: 'center',
                   color: location.pathname === '/stores' ? '#111827' : '#4b5563',
-                  border: location.pathname === '/stores' ? '1px solid #111827' : '1px solid transparent',
+                  border: location.pathname === '/stores' ? '1px solid #111827' : '1px solid #64748b',
                   background: location.pathname === '/stores' ? '#f3f4f6' : 'transparent',
                   padding: '5px 12px',
                   borderRadius: '20px',
@@ -263,7 +263,7 @@ export function Shell({
                   type="button"
                   className="header-nav-pill"
                   onClick={() => document.getElementById('new-arrivals')?.scrollIntoView({ behavior: 'smooth' })}
-                  style={{ display: 'inline-flex', alignItems: 'center', color: '#4b5563', padding: '5px 12px', border: 'none', borderRadius: '20px', background: 'transparent', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, transition: 'all 0.15s ease' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', color: '#4b5563', padding: '5px 12px', border: '1px solid #64748b', borderRadius: '20px', background: 'transparent', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, transition: 'all 0.15s ease' }}
                 >
                   New Arrivals
                 </button>
@@ -273,7 +273,7 @@ export function Shell({
                   type="button"
                   className="header-nav-pill"
                   onClick={() => document.getElementById('best-sellers')?.scrollIntoView({ behavior: 'smooth' })}
-                  style={{ display: 'inline-flex', alignItems: 'center', color: '#4b5563', padding: '5px 12px', border: 'none', borderRadius: '20px', background: 'transparent', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, transition: 'all 0.15s ease' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', color: '#4b5563', padding: '5px 12px', border: '1px solid #64748b', borderRadius: '20px', background: 'transparent', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, transition: 'all 0.15s ease' }}
                 >
                   Best Sellers
                 </button>
@@ -287,6 +287,7 @@ export function Shell({
                     display: 'inline-flex',
                     alignItems: 'center',
                     color: '#2563eb',
+                    border: '1px solid #2563eb',
                     padding: '5px 12px',
                     borderRadius: '20px',
                     fontSize: '0.82rem',
@@ -339,7 +340,7 @@ export function Shell({
           </form>
 
           <div className="header-actions-group">
-            <button type="button" className="header-icon-link" data-tour="help" title="Take a tour" aria-label="Take a tour of MarketSpace" onClick={() => setIsTourOpen(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', color: '#ffffff', padding: '6px' }}>
+            <button type="button" className="header-icon-link" data-tour="help" title="Take a tour" aria-label="Take a tour of MarketSpace" onClick={() => setIsTourOpen(true)} style={{ background: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', color: '#ffffff', padding: '6px' }}>
               <span className="material-icons">help_outline</span>
             </button>
             <Link to="/profile/saved-listings" data-tour="favorites" className="header-icon-link" title="Favorites" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
@@ -400,7 +401,6 @@ export function Shell({
               title="Shopping Bag"
               style={{
                 background: 'none',
-                border: 'none',
                 cursor: 'pointer',
                 position: 'relative',
                 display: 'inline-flex',
@@ -524,7 +524,7 @@ export function Shell({
                     borderRadius: '20px',
                     backgroundColor: currentTab === 'catalog' ? '#2563eb' : 'transparent',
                     color: currentTab === 'catalog' ? '#ffffff' : '#60a5fa',
-                    border: currentTab === 'catalog' ? '1px solid #3b82f6' : '1px solid transparent'
+                    border: currentTab === 'catalog' ? '1px solid #3b82f6' : '1px solid #64748b'
                   }}
                 >
                   <span className="material-icons" style={{ fontSize: '16px' }}>storefront</span>
@@ -541,7 +541,7 @@ export function Shell({
                     borderRadius: '20px',
                     backgroundColor: currentTab === 'listings' ? '#2563eb' : 'transparent',
                     color: currentTab === 'listings' ? '#ffffff' : 'inherit',
-                    border: currentTab === 'listings' ? '1px solid #3b82f6' : '1px solid transparent'
+                    border: currentTab === 'listings' ? '1px solid #3b82f6' : '1px solid #64748b'
                   }}
                 >
                   All Listings
@@ -561,7 +561,7 @@ export function Shell({
                         borderRadius: '20px',
                         backgroundColor: isColActive ? '#2563eb' : 'transparent',
                         color: isColActive ? '#ffffff' : 'inherit',
-                        border: isColActive ? '1px solid #3b82f6' : '1px solid transparent'
+                        border: isColActive ? '1px solid #3b82f6' : '1px solid #64748b'
                       }}
                     >
                       {col.name}
@@ -579,7 +579,7 @@ export function Shell({
                     borderRadius: '20px',
                     backgroundColor: currentTab === 'care' ? '#2563eb' : 'transparent',
                     color: currentTab === 'care' ? '#ffffff' : 'inherit',
-                    border: currentTab === 'care' ? '1px solid #3b82f6' : '1px solid transparent'
+                    border: currentTab === 'care' ? '1px solid #3b82f6' : '1px solid #64748b'
                   }}
                 >
                   Customer Care & Policies
@@ -595,7 +595,7 @@ export function Shell({
                     borderRadius: '20px',
                     backgroundColor: currentTab === 'reviews' ? '#2563eb' : 'transparent',
                     color: currentTab === 'reviews' ? '#ffffff' : 'inherit',
-                    border: currentTab === 'reviews' ? '1px solid #3b82f6' : '1px solid transparent'
+                    border: currentTab === 'reviews' ? '1px solid #3b82f6' : '1px solid #64748b'
                   }}
                 >
                   Reviews
