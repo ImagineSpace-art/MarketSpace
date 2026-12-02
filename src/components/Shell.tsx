@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import type { BusinessProfile, Profile } from '../types'
@@ -6,6 +6,8 @@ import { STORE_MARKET_LOCATIONS } from '../features/marketplace/storeLocations'
 import { CartDrawer, type CartItem } from './CartDrawer'
 import { SettingsNavigationDrawer } from './SettingsNavigation'
 import { SiteAnnouncementBar } from './SiteAnnouncementBar'
+import { GuidedTour } from '../features/onboarding/GuidedTour'
+import { buildTourSteps, hasSeenTour, markTourSeen } from '../features/onboarding/tourSteps'
 
 type ShellProps = {
   children: ReactNode
@@ -115,6 +117,7 @@ export function Shell({
   const [mobileCatExpanded, setMobileCatExpanded] = useState<string | null>(null)
   const [isMobileCategoryDrawerOpen, setIsMobileCategoryDrawerOpen] = useState(false)
   const [isSettingsNavigationOpen, setIsSettingsNavigationOpen] = useState(false)
+  const [isTourOpen, setIsTourOpen] = useState(false)
   const [selectedDrawerCategory, setSelectedDrawerCategory] = useState<string | null>(null)
   const [megaLocation, setMegaLocation] = useState('All')
   const [megaCondition, setMegaCondition] = useState('All')
@@ -171,6 +174,15 @@ export function Shell({
 
   const cartCount = cartItems.reduce((acc, it) => acc + it.quantity, 0)
   const userHasStore = Boolean(session?.user.id && (hasOwnStore || allBusinesses[session.user.id]))
+  const tourSteps = useMemo(() => buildTourSteps({ signedIn: Boolean(session), hasStore: userHasStore }), [session, userHasStore])
+  const closeTour = () => { markTourSeen(); setIsTourOpen(false) }
+
+  // First visit to the main pages: offer the walkthrough once.
+  useEffect(() => {
+    if (storeContext || !isCategoryPage || hasSeenTour()) return
+    const timer = window.setTimeout(() => setIsTourOpen(true), 900)
+    return () => window.clearTimeout(timer)
+  }, [storeContext, isCategoryPage])
 
   return (
     <div className="app-shell">
@@ -208,6 +220,7 @@ export function Shell({
               </Link>
               <Link
                 to="/browse"
+                data-tour="nav-browse"
                 className="header-nav-pill"
                 style={{
                   display: 'inline-flex',
@@ -227,6 +240,7 @@ export function Shell({
               </Link>
               <Link
                 to="/stores"
+                data-tour="nav-stores"
                 className="header-nav-pill"
                 style={{
                   display: 'inline-flex',
@@ -267,6 +281,7 @@ export function Shell({
               {!userHasStore && (
                 <Link
                   to="/profile/business-setup"
+                  data-tour="open-store"
                   className="header-nav-pill header-open-store-link"
                   style={{
                     display: 'inline-flex',
@@ -288,6 +303,7 @@ export function Shell({
 
           <form
             className="header-search-container"
+            data-tour="search"
             onSubmit={handleSearchSubmit}
           >
               <input
@@ -323,7 +339,10 @@ export function Shell({
           </form>
 
           <div className="header-actions-group">
-            <Link to="/profile/saved-listings" className="header-icon-link" title="Favorites" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+            <button type="button" className="header-icon-link" data-tour="help" title="Take a tour" aria-label="Take a tour of MarketSpace" onClick={() => setIsTourOpen(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', color: '#ffffff', padding: '6px' }}>
+              <span className="material-icons">help_outline</span>
+            </button>
+            <Link to="/profile/saved-listings" data-tour="favorites" className="header-icon-link" title="Favorites" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
               <span className="material-icons">favorite_border</span>
               {savedCount > 0 && (
                 <span
@@ -347,7 +366,7 @@ export function Shell({
                 </span>
               )}
             </Link>
-            <Link to="/inbox" className="header-icon-link" title="Inbox & Messages">
+            <Link to="/inbox" data-tour="inbox" className="header-icon-link" title="Inbox & Messages">
               <span className="material-icons">chat</span>
               {unreadChatCount > 0 && (
                 <span
@@ -376,6 +395,7 @@ export function Shell({
             <button
               type="button"
               className="header-icon-link"
+              data-tour="bag"
               onClick={onToggleCart}
               title="Shopping Bag"
               style={{
@@ -418,6 +438,7 @@ export function Shell({
               <button
                 type="button"
                 className="header-avatar-bubble"
+                data-tour="account"
                 title="Open settings navigation"
                 aria-label={unreadNotificationCount > 0
                   ? `Open settings navigation, ${unreadNotificationCount} unread notifications`
@@ -439,7 +460,7 @@ export function Shell({
                 )}
               </button>
             ) : (
-              <Link to="/login" className="header-icon-link" title="Sign In">
+              <Link to="/login" data-tour="account" className="header-icon-link" title="Sign In">
                 <span className="material-icons">account_circle</span>
               </Link>
             )}
@@ -448,7 +469,7 @@ export function Shell({
 
         {/* Row 2: Search bar on small screens (<768px) */}
         <div className="header-mobile-search-row">
-            <form onSubmit={handleSearchSubmit} className="header-search-container">
+            <form onSubmit={handleSearchSubmit} className="header-search-container" data-tour="search">
               <input
                 type="text"
                 placeholder="Search MarketSpace"
@@ -714,6 +735,7 @@ export function Shell({
       {/* Main Content Pane with Push Sidebar */}
       <div className={`content-grid full-width`}>
         <main className="main-panel">{children}</main>
+        {isTourOpen && <GuidedTour steps={tourSteps} onClose={closeTour} />}
       </div>
 
       {/* Footer */}
