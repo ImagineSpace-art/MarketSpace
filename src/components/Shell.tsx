@@ -201,13 +201,14 @@ export function Shell({
             <nav className="desktop-header-links" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '12px' }}>
               <Link
                 to="/"
+                aria-current={(location.pathname === '/' || location.pathname === '/discovery') ? 'page' : undefined}
                 className="header-nav-pill"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   border: location.pathname === '/' || location.pathname === '/discovery' ? '1px solid #111827' : '1px solid #64748b',
-                  color: location.pathname === '/' || location.pathname === '/discovery' ? '#111827' : '#4b5563',
-                  background: location.pathname === '/' || location.pathname === '/discovery' ? '#f3f4f6' : 'transparent',
+                  color: location.pathname === '/' || location.pathname === '/discovery' ? '#ffffff' : '#374151',
+                  background: location.pathname === '/' || location.pathname === '/discovery' ? '#111827' : 'transparent',
                   padding: '5px 12px',
                   borderRadius: '20px',
                   fontSize: '0.82rem',
@@ -220,14 +221,15 @@ export function Shell({
               </Link>
               <Link
                 to="/browse"
+                aria-current={(location.pathname === '/browse') ? 'page' : undefined}
                 data-tour="nav-browse"
                 className="header-nav-pill"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   border: location.pathname === '/browse' ? '1px solid #111827' : '1px solid #64748b',
-                  color: location.pathname === '/browse' ? '#111827' : '#4b5563',
-                  background: location.pathname === '/browse' ? '#f3f4f6' : 'transparent',
+                  color: location.pathname === '/browse' ? '#ffffff' : '#374151',
+                  background: location.pathname === '/browse' ? '#111827' : 'transparent',
                   padding: '5px 12px',
                   borderRadius: '20px',
                   fontSize: '0.82rem',
@@ -240,14 +242,15 @@ export function Shell({
               </Link>
               <Link
                 to="/stores"
+                aria-current={(location.pathname === '/stores') ? 'page' : undefined}
                 data-tour="nav-stores"
                 className="header-nav-pill"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  color: location.pathname === '/stores' ? '#111827' : '#4b5563',
+                  color: location.pathname === '/stores' ? '#ffffff' : '#374151',
                   border: location.pathname === '/stores' ? '1px solid #111827' : '1px solid #64748b',
-                  background: location.pathname === '/stores' ? '#f3f4f6' : 'transparent',
+                  background: location.pathname === '/stores' ? '#111827' : 'transparent',
                   padding: '5px 12px',
                   borderRadius: '20px',
                   fontSize: '0.82rem',
