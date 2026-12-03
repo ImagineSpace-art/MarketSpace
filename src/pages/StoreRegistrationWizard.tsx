@@ -21,6 +21,7 @@ import {
   isValidPersonOrRole,
   type BusinessDocumentType,
 } from '../../supabase/functions/_shared/businessVerificationValidation'
+import { isValidEmail, sanitizePersonName, validatePersonName } from '../../supabase/functions/_shared/inputValidation'
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || ''
 
@@ -145,10 +146,6 @@ const cardStyle = {
 
 function normalizeZambianPhone(value: string) {
   return toFullPhone(value)
-}
-
-function sanitizePersonName(value: string) {
-  return value.replace(/[^A-Za-z ]/g, '')
 }
 
 type StoreRegistrationWizardProps = {
@@ -509,7 +506,9 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         await saveDraft(1)
         setCaptchaToken('')
       } else if (step === 2) {
-        if (!data.identity.firstName.trim() || !data.identity.lastName.trim() || data.identity.legalName.trim().length < 4) {
+        const nameError = validatePersonName(data.identity.firstName, 'First name') || validatePersonName(data.identity.lastName, 'Last name')
+        if (nameError) throw new Error(nameError)
+        if (data.identity.legalName.trim().length < 4) {
           throw new Error('Enter your first and last legal names as shown on your ID.')
         }
         if (!isAtLeast18(data.identity.dateOfBirth)) throw new Error('Store owners must be at least 18 years old.')
@@ -522,7 +521,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         if (!valid) return
         if (data.store.name.trim().length < 2) throw new Error('Store name must contain at least two characters.')
         if (data.store.description.trim().length < 20) throw new Error('Add a description of at least 20 characters.')
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.store.supportContact.trim()) && !isValidPhone(data.store.supportContact)) {
+        if (!isValidEmail(data.store.supportContact) && !isValidPhone(data.store.supportContact)) {
           throw new Error('Enter a valid support email address, or a phone number as +260 followed by 9 digits.')
         }
         await saveDraft(3)

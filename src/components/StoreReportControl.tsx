@@ -13,11 +13,10 @@ const REASON_LABELS: Record<(typeof STORE_REPORT_REASONS)[number], string> = {
 
 type Props = {
   storeId: string
-  currentUserId?: string
-  onRequireSignIn: () => void
 }
 
-export function StoreReportControl({ storeId, currentUserId, onRequireSignIn }: Props) {
+/** Reports are anonymous: no account is needed, which also makes them work on store sites. */
+export function StoreReportControl({ storeId }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const [reason, setReason] = useState<(typeof STORE_REPORT_REASONS)[number]>('scam_or_fake_store')
   const [details, setDetails] = useState('')
@@ -26,10 +25,6 @@ export function StoreReportControl({ storeId, currentUserId, onRequireSignIn }: 
   const [submitted, setSubmitted] = useState(false)
 
   const openDialog = () => {
-    if (!currentUserId) {
-      onRequireSignIn()
-      return
-    }
     setErrorMessage('')
     setSubmitted(false)
     setDetails('')
@@ -57,7 +52,7 @@ export function StoreReportControl({ storeId, currentUserId, onRequireSignIn }: 
   return (
     <>
       <button type="button" className="boutique-report-button" onClick={openDialog}>
-        {currentUserId ? 'Report store' : 'Sign in to report'}
+        Report store
       </button>
       {isOpen && (
         <div className="store-report-backdrop" onMouseDown={event => {
@@ -84,6 +79,7 @@ export function StoreReportControl({ storeId, currentUserId, onRequireSignIn }: 
               </div>
             ) : (
               <form onSubmit={event => void submit(event)}>
+                <p className="store-report-note">Your report is anonymous. No account is needed and your name is not shared with the store.</p>
                 <label>
                   Reason
                   <select value={reason} onChange={event => setReason(event.target.value as (typeof STORE_REPORT_REASONS)[number])}>

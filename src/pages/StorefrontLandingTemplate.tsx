@@ -250,7 +250,7 @@ export function StorefrontLandingTemplate({
         <div><button className="landing-brand" type="button" onClick={() => scrollTo('landing-top')}>{shop.shopName}</button><p>{content.footerTagline || 'Good finds, shared thoughtfully.'}</p>{!isOwner && <button className="landing-contact-button" type="button" onClick={onMessageSeller}>Message store</button>}</div>
         <div><strong>Visit us</strong><span>{visitAddress}</span>{care.hours && <span>Hours: {care.hours}</span>}{care.phone && <a href={`tel:${care.phone.replace(/[^\d+]/g, '')}`}>{care.phone}</a>}</div>
         {(content.instagramUrl || content.facebookUrl || content.tiktokUrl) && <div><strong>Social</strong>{content.instagramUrl && <a href={content.instagramUrl} target="_blank" rel="noreferrer">Instagram</a>}{content.facebookUrl && <a href={content.facebookUrl} target="_blank" rel="noreferrer">Facebook</a>}{content.tiktokUrl && <a href={content.tiktokUrl} target="_blank" rel="noreferrer">TikTok</a>}</div>}
-        <div><span>Powered by MarketSpace</span>{!preview && shop.storeId && currentUserId !== shop.userId && <StoreReportControl storeId={shop.storeId} currentUserId={currentUserId} onRequireSignIn={onRequireSignIn} />}</div>
+        <div><span>Powered by MarketSpace</span>{!preview && shop.storeId && currentUserId !== shop.userId && <StoreReportControl storeId={shop.storeId} />}</div>
       </footer>
 
       {!preview && <><StoreCartDrawer isOpen={isCartOpen} onClose={onCloseCart} shop={shop} cartItems={cartItems} onUpdateQuantity={onUpdateCartQuantity} onRemoveItem={onRemoveCartItem} onClearCart={onClearCart} onOpenListing={onOpenListing} /><StoreInfoPanel isOpen={isInfoOpen} onClose={onCloseInfo} shop={shop} onMessageSeller={onMessageSeller} /></>}

@@ -1560,3 +1560,5 @@
 .landing-search-panel button { padding: 0 16px; color: #fff; background: #171717; border: 0; cursor: pointer; }
 .landing-searching > section:not(.landing-search-results) { display: none; }
 .landing-search-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; }
+
+.store-report-note { margin: 0 0 10px; font-size: 0.82rem; color: #4b5563; }

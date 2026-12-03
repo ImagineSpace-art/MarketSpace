@@ -13,7 +13,7 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.store-report]
-verify_jwt = true
+verify_jwt = false
 
 [functions.listing-review]
 verify_jwt = true

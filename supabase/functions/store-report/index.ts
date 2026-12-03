@@ -15,7 +15,6 @@ type Json = Record<string, unknown>
 type AuthenticatedContext = {
   admin: SupabaseClient
   userId: string
-  emailVerified: boolean
 }
 
 function respond(body: Json, status = 200) {
@@ -61,13 +60,23 @@ async function loadAuthenticatedContext(request: Request): Promise<Authenticated
       auth: { autoRefreshToken: false, persistSession: false },
     }),
     userId: data.user.id,
-    emailVerified: Boolean(data.user.email_confirmed_at),
   }
 }
 
-async function hashReporterId(userId: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`store-report:${userId}`))
+async function hashReporter(request: Request) {
+  const ip = request.headers.get('cf-connecting-ip')
+    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || 'unknown'
+  const salt = Deno.env.get('STORE_REPORT_HASH_SALT') || 'store-report'
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${ip}`))
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function createAdminClient() {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!supabaseUrl || !serviceRoleKey) return null
+  return createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
 }
 
 async function ensureModerator(admin: SupabaseClient, userId: string) {
@@ -77,10 +86,9 @@ async function ensureModerator(admin: SupabaseClient, userId: string) {
   return null
 }
 
-async function submitReport(context: AuthenticatedContext, body: Json) {
-  if (!context.emailVerified) {
-    return respond({ error: 'Verify your email address before reporting a store.' }, 403)
-  }
+async function submitReport(request: Request, body: Json) {
+  const admin = createAdminClient()
+  if (!admin) return respond({ error: 'Store reporting is not configured.' }, 503)
 
   const storeId = getString(body.storeId)
   if (!isUuid(storeId)) return respond({ error: 'Choose a valid store to report.' }, 400)
@@ -90,33 +98,34 @@ async function submitReport(context: AuthenticatedContext, body: Json) {
     return respond({ error: validated.errors[0], details: validated.errors }, 400)
   }
 
-  const { data: store, error: storeError } = await context.admin
+  const { data: store, error: storeError } = await admin
     .from('stores')
-    .select('id, user_id')
+    .select('id')
     .eq('id', storeId)
     .eq('status', 'approved')
     .maybeSingle()
   if (storeError) throw new Error('The store could not be checked for reporting.')
   if (!store) return respond({ error: 'Only approved stores can be reported.' }, 404)
-  if (store.user_id === context.userId) return respond({ error: 'You cannot report your own store.' }, 400)
 
-  const { data: withinLimit, error: rateLimitError } = await context.admin.rpc('consume_store_rate_limit', {
-    p_rate_key: await hashReporterId(context.userId),
+  const reporterHash = await hashReporter(request)
+  const { data: withinLimit, error: rateLimitError } = await admin.rpc('consume_store_rate_limit', {
+    p_rate_key: reporterHash,
     p_action: 'store_report',
     p_limit: STORE_REPORT_RATE_LIMIT,
     p_window_seconds: STORE_REPORT_RATE_WINDOW_SECONDS,
   })
   if (rateLimitError) throw new Error('Report rate limiting is unavailable. Please try again later.')
-  if (withinLimit !== true) return respond({ error: 'You have reached the daily report limit. Try again tomorrow.' }, 429)
+  if (withinLimit !== true) return respond({ error: 'Too many reports from this connection today. Try again tomorrow.' }, 429)
 
-  const { error: insertError } = await context.admin.from('store_reports').insert({
+  const { error: insertError } = await admin.from('store_reports').insert({
     store_id: storeId,
-    reporter_id: context.userId,
+    reporter_id: null,
+    reporter_hash: reporterHash,
     reason: validated.reason,
     details: validated.details,
   })
   if (insertError?.code === '23505') {
-    return respond({ error: 'You already have an open report for this store.' }, 409)
+    return respond({ error: 'A report for this store from you is already waiting for review.' }, 409)
   }
   if (insertError) throw new Error('Your report could not be submitted.')
 
@@ -190,9 +199,6 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405)
 
   try {
-    const context = await loadAuthenticatedContext(request)
-    if (context instanceof Response) return context
-
     let body: Json
     try {
       body = getObject(await request.json())
@@ -200,7 +206,11 @@ Deno.serve(async (request: Request) => {
       return respond({ error: 'Request body must be valid JSON.' }, 400)
     }
     const action = getString(body.action) || 'submit'
-    if (action === 'submit') return await submitReport(context, body)
+    if (action === 'submit') return await submitReport(request, body)
+
+    // Moderator actions still require a signed-in moderator.
+    const context = await loadAuthenticatedContext(request)
+    if (context instanceof Response) return context
     if (action === 'open_reports') return await listOpenReports(context)
     if (action === 'review_report') return await reviewReport(context, body)
     return respond({ error: 'Unknown store report action.' }, 400)

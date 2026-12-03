@@ -7,6 +7,7 @@ import { CATEGORY_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS } from './constan
 import type { Listing, Profile, View, BusinessProfile, BusinessAd, StoreCollection, StoreReview, StoreTemplateContent, StoreTemplateId, ActiveVisibilityBoost } from '../../types'
 import { logAnalyticsEvent, toggleStoreFollowInDb } from '../../services/analytics'
 import { getFunctionErrorMessage } from '../../utils/functionError'
+import { isValidEmail, validatePersonName } from '../../../supabase/functions/_shared/inputValidation'
 import { getBoostViewerKey, getBoostViewerLocation, isBoostAudienceMatch, recordBoostEvent } from '../../utils/visibilityBoosts'
 
 export type NotificationItem = {
@@ -1095,7 +1096,7 @@ export function useMarketplaceApp(): MarketplaceAppModel {
   const handleLogin = async () => {
     setMessage('')
     const email = authEmail.trim()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       setMessage('Enter the email address used to create your account.')
       return
     }
@@ -1144,7 +1145,12 @@ export function useMarketplaceApp(): MarketplaceAppModel {
     const email = authEmail.trim()
     const firstName = authFirstName.trim()
     const lastName = authLastName.trim()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !authPassword || !firstName || !lastName) {
+    const nameError = validatePersonName(firstName, 'First name') || validatePersonName(lastName, 'Last name')
+    if (nameError) {
+      setMessage(nameError)
+      return
+    }
+    if (!isValidEmail(email) || !authPassword) {
       setMessage('Please enter a valid email and password.')
       return
     }

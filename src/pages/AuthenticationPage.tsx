@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { validatePassword } from '../utils/passwordValidation'
+import { isValidEmail, sanitizePersonName, validatePersonName } from '../../supabase/functions/_shared/inputValidation'
 import { supabase } from '../lib/supabaseClient'
 import { TurnstileCaptcha } from '../components/TurnstileCaptcha'
 
@@ -73,11 +74,12 @@ export function AuthPage({
     setLocalError('')
 
     if (mode === 'signup') {
-      if (!authFirstName.trim() || !authLastName.trim()) {
-        setLocalError('Enter both your first name and last name.')
+      const nameError = validatePersonName(authFirstName, 'First name') || validatePersonName(authLastName, 'Last name')
+      if (nameError) {
+        setLocalError(nameError)
         return
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmail.trim())) {
+      if (!isValidEmail(authEmail)) {
         setLocalError('Enter a valid email address.')
         return
       }
@@ -110,7 +112,11 @@ export function AuthPage({
   const handleForgotSubmit = async (e: FormEvent) => {
     e.preventDefault()
     const email = forgotEmail.trim()
-    if (!email || forgotBusy) return
+    if (forgotBusy) return
+    if (!isValidEmail(email)) {
+      setForgotError('Enter a valid email address.')
+      return
+    }
     setForgotError('')
     setForgotBusy(true)
     try {
@@ -753,7 +759,7 @@ export function AuthPage({
                       placeholder="First name"
                       autoComplete="given-name"
                       value={authFirstName}
-                      onChange={(e) => onAuthFirstNameChange(e.target.value)}
+                      onChange={(e) => onAuthFirstNameChange(sanitizePersonName(e.target.value))}
                       maxLength={80}
                       required
                     />
@@ -767,7 +773,7 @@ export function AuthPage({
                       placeholder="Last name"
                       autoComplete="family-name"
                       value={authLastName}
-                      onChange={(e) => onAuthLastNameChange(e.target.value)}
+                      onChange={(e) => onAuthLastNameChange(sanitizePersonName(e.target.value))}
                       maxLength={80}
                       required
                     />

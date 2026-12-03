@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ChangeEvent } from 'react'
 import type { BusinessProfile } from '../types'
 import { uploadImageToSupabase } from '../features/marketplace/ImageUploader'
 import { supabase } from '../lib/supabaseClient'
+import { isValidEmail } from '../../supabase/functions/_shared/inputValidation'
 import { getFunctionErrorMessage } from '../utils/functionError'
 import { StorePoliciesEditor } from '../components/StorePoliciesEditor'
 import { normalizeStorePolicies, validateStorePolicies } from '../utils/storePolicies'
@@ -62,7 +63,7 @@ export function StoreSetupPage({ userId, businessProfile, onSave, onCancel }: St
             setFormError('Enter the customer care phone number as +260 followed by 9 digits, not starting with 0.')
             return
         }
-        if (supportEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim())) {
+        if (supportEmail.trim() && !isValidEmail(supportEmail)) {
             setFormError('Enter a valid customer support email address.')
             return
         }

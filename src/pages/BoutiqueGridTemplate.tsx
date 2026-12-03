@@ -384,11 +384,7 @@ export function BoutiqueGridTemplate({
             <button type="button" onClick={() => scrollTo('boutique-about')}>Our story</button>
             <button type="button" onClick={() => scrollTo('boutique-reviews')}>Shopper reviews</button>
             {!preview && shop.storeId && currentUserId !== shop.userId && (
-              <StoreReportControl
-                storeId={shop.storeId}
-                currentUserId={currentUserId}
-                onRequireSignIn={onRequireSignIn}
-              />
+              <StoreReportControl storeId={shop.storeId} />
             )}
           </div>
           <div className="boutique-footer-links">

@@ -7,6 +7,7 @@ import {
   validateStoreSubdomain,
 } from '../_shared/storeRegistrationValidation.ts'
 import { hashSensitiveIdentifier } from '../_shared/storeRegistrationHash.ts'
+import { isValidEmail, validatePersonName } from '../_shared/inputValidation.ts'
 import { STORE_PROHIBITED_TERMS } from '../_shared/storeTemplateSchema.ts'
 import {
   validateBusinessApplicationEvidence,
@@ -103,7 +104,7 @@ function getString(value: unknown) {
 }
 
 function isEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+  return isValidEmail(value)
 }
 
 function isPhone(value: string) {
@@ -146,6 +147,8 @@ function validateDraftStep(step: number, data: Json, userId: string) {
   if (step <= 2) {
     const identity = getStepData(data, 'identity')
     if (step === 2) {
+      const nameError = validatePersonName(getString(identity.firstName), 'First name') || validatePersonName(getString(identity.lastName), 'Last name')
+      if (nameError) return nameError
       if (getString(identity.legalName).length < 4) return 'Enter your full legal name.'
       if (getString(identity.residentialAddress).length < 8) return 'Enter your complete residential address.'
       const dob = new Date(`${getString(identity.dateOfBirth)}T00:00:00Z`)

@@ -6,6 +6,7 @@ import { Listing as ListingView } from '../components/Listing'
 import { getStoreUrl } from '../utils/storeUrl'
 import { BoostTrackedLink } from '../components/BoostTrackedLink'
 import { getStoreCardBannerUrl, getStoreTemplateImageUrl } from '../features/store-templates/storeTemplateAssets'
+import { isValidEmail } from '../../supabase/functions/_shared/inputValidation'
 
 type DiscoveryPageProps = {
   allBusinesses?: Record<string, BusinessProfile>
@@ -99,7 +100,7 @@ export function DiscoveryPage({
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!emailInput.trim()) return
+    if (!isValidEmail(emailInput)) return
     setSubscribed(true)
     setEmailInput('')
     setTimeout(() => setSubscribed(false), 4000)
