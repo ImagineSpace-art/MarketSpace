@@ -1300,68 +1300,36 @@ export function ListingFormPage({
             <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, marginBottom: '8px', color: 'var(--text)' }}>
               Publishing Entity <span style={{ color: '#ef4444' }}>*</span>
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <button
-                type="button"
-                onClick={() => onPublishAsChange && onPublishAsChange('private')}
-                style={{
-                  padding: '12px',
-                  borderRadius: '10px',
-                  border: publishAs === 'private' ? '2px solid #2563eb' : '1px solid var(--border)',
-                  background: publishAs === 'private' ? 'rgba(37, 99, 235, 0.08)' : 'var(--surface)',
-                  color: 'var(--text)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px'
-                }}
-              >
+            <div className="listing-choice-grid" role="radiogroup" aria-label="Publishing entity">
+              <label className={`listing-choice-card${publishAs === 'private' ? ' is-selected' : ''}`}>
                 <input
                   type="radio"
                   name="publish_as_radio"
                   checked={publishAs === 'private'}
                   onChange={() => onPublishAsChange && onPublishAsChange('private')}
-                  style={{ marginTop: '2px', cursor: 'pointer' }}
                 />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>👤 Private Seller</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px' }}>Standalone listing as an individual</div>
+                <span className="material-icons listing-choice-icon" aria-hidden="true">person</span>
+                <div className="listing-choice-copy">
+                  <span className="listing-choice-title">Private seller</span>
+                  <span className="listing-choice-description">Publish as an individual</span>
                 </div>
-              </button>
-              <button
-                type="button"
-                disabled={!businessProfile}
-                onClick={() => businessProfile && onPublishAsChange && onPublishAsChange('store')}
-                style={{
-                  padding: '12px',
-                  borderRadius: '10px',
-                  border: publishAs === 'store' ? '2px solid #2563eb' : '1px solid var(--border)',
-                  background: publishAs === 'store' ? 'rgba(37, 99, 235, 0.08)' : 'var(--surface)',
-                  color: 'var(--text)',
-                  textAlign: 'left',
-                  cursor: businessProfile ? 'pointer' : 'not-allowed',
-                  opacity: businessProfile ? 1 : 0.5,
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px'
-                }}
-              >
+              </label>
+              <label className={`listing-choice-card${publishAs === 'store' ? ' is-selected' : ''}${!businessProfile ? ' is-disabled' : ''}`}>
                 <input
                   type="radio"
                   name="publish_as_radio"
                   checked={publishAs === 'store'}
                   disabled={!businessProfile}
                   onChange={() => businessProfile && onPublishAsChange && onPublishAsChange('store')}
-                  style={{ marginTop: '2px', cursor: businessProfile ? 'pointer' : 'not-allowed' }}
                 />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>🏪 Store Catalog</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                <span className="material-icons listing-choice-icon" aria-hidden="true">storefront</span>
+                <div className="listing-choice-copy">
+                  <span className="listing-choice-title">Store catalog</span>
+                  <span className="listing-choice-description">
                     {businessProfile ? `Publish under ${businessProfile.shopName}` : 'Requires merchant store setup'}
-                  </div>
+                  </span>
                 </div>
-              </button>
+              </label>
             </div>
           </div>
 
@@ -1703,35 +1671,37 @@ export function ListingFormPage({
             <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text)' }}>
               Delivery & Meetup Options (Select all that apply)
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <div className="listing-delivery-grid">
               {(listingKind === 'service'
-                ? ["Online / Remote", "At Buyer's Location", "At Seller's Location", "Flexible / Negotiable"]
-                : ["In-Person Meetup", "Local Delivery", "Courier Shipping", "Pickup Available"]
+                ? [
+                    { label: 'Online / Remote', icon: 'public', description: 'Work or consult online' },
+                    { label: "At Buyer's Location", icon: 'person_pin_circle', description: 'Travel to the customer' },
+                    { label: "At Seller's Location", icon: 'location_on', description: 'Customer visits you' },
+                    { label: 'Flexible / Negotiable', icon: 'swap_horiz', description: 'Agree on a suitable option' },
+                  ]
+                : [
+                    { label: 'In-Person Meetup', icon: 'groups', description: 'Meet and hand over in person' },
+                    { label: 'Local Delivery', icon: 'local_shipping', description: 'Deliver nearby' },
+                    { label: 'Courier Shipping', icon: 'inventory_2', description: 'Send with a courier' },
+                    { label: 'Pickup Available', icon: 'storefront', description: 'Buyer collects from you' },
+                  ]
               ).map((opt) => {
-                const isChecked = selectedDeliveryMethods.includes(opt)
+                const isChecked = selectedDeliveryMethods.includes(opt.label)
                 return (
                   <label
-                    key={opt}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      border: isChecked ? '1px solid #2563eb' : '1px solid var(--border)',
-                      background: isChecked ? 'rgba(37, 99, 235, 0.08)' : 'var(--surface)',
-                      cursor: 'pointer',
-                      fontSize: '0.88rem',
-                      color: 'var(--text)',
-                      fontWeight: isChecked ? 600 : 400
-                    }}
+                    key={opt.label}
+                    className={`listing-delivery-option${isChecked ? ' is-selected' : ''}`}
                   >
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => toggleDeliveryMethod(opt)}
+                      onChange={() => toggleDeliveryMethod(opt.label)}
                     />
-                    {opt}
+                    <span className="material-icons listing-delivery-icon" aria-hidden="true">{opt.icon}</span>
+                    <span className="listing-delivery-copy">
+                      <span className="listing-delivery-title">{opt.label}</span>
+                      <span className="listing-delivery-description">{opt.description}</span>
+                    </span>
                   </label>
                 )
               })}
