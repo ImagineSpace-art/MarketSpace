@@ -8,6 +8,7 @@ import { SettingsNavigationDrawer } from './SettingsNavigation'
 import { SiteAnnouncementBar } from './SiteAnnouncementBar'
 import { GuidedTour } from '../features/onboarding/GuidedTour'
 import { buildTourSteps, hasSeenTour, markTourSeen } from '../features/onboarding/tourSteps'
+import { GUEST_CHOICE_EVENT, hasMadeGuestChoice } from '../features/onboarding/GuestWelcomePrompt'
 
 type ShellProps = {
   children: ReactNode
@@ -180,9 +181,13 @@ export function Shell({
   // First visit to the main pages: offer the walkthrough once.
   useEffect(() => {
     if (storeContext || !isCategoryPage || hasSeenTour()) return
-    const timer = window.setTimeout(() => setIsTourOpen(true), 900)
-    return () => window.clearTimeout(timer)
-  }, [storeContext, isCategoryPage])
+    let timer = 0
+    const start = () => { timer = window.setTimeout(() => setIsTourOpen(true), 900) }
+    // Visitors who are not signed in answer the welcome prompt first, then the tour starts.
+    if (session || hasMadeGuestChoice()) start()
+    else window.addEventListener(GUEST_CHOICE_EVENT, start, { once: true })
+    return () => { window.clearTimeout(timer); window.removeEventListener(GUEST_CHOICE_EVENT, start) }
+  }, [storeContext, isCategoryPage, session])
 
   return (
     <div className="app-shell">

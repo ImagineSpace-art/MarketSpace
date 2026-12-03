@@ -10,6 +10,8 @@ import { AdminTermsPage } from './AdminTermsPage'
 import { AdminBusinessVerificationPage } from './AdminBusinessVerificationPage'
 import { AdminUsersPage } from './AdminUsersPage'
 import { BusinessEvidenceReview, type BusinessEvidenceReadiness } from '../components/BusinessEvidenceReview'
+import { DestructiveActionDialog } from '../components/DestructiveActionDialog'
+
 
 export type AdminSection = 'overview' | 'applications' | 'reports' | 'listings' | 'ads' | 'seller-verifications' | 'users' | 'business-verification' | 'boosts' | 'notifications' | 'announcements' | 'audit' | 'terms'
 
@@ -297,6 +299,7 @@ export function AdminStoreReviewPage() {
   const [adsLoading, setAdsLoading] = useState(false)
   const [sellerVerificationsLoading, setSellerVerificationsLoading] = useState(false)
   const [workingId, setWorkingId] = useState('')
+  const [fraudTarget, setFraudTarget] = useState<{ id: string; name: string } | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [reasons, setReasons] = useState<Record<string, string>>({})
@@ -670,8 +673,7 @@ export function AdminStoreReviewPage() {
     }
   }
 
-  const deleteReportedStoreForFraud = async (storeId: string, storeName: string) => {
-    if (!window.confirm(`Permanently remove "${storeName}" for confirmed fraud or abuse? The owner will be blocked from registering another store.`)) return
+  const deleteReportedStoreForFraud = async (storeId: string) => {
     setError('')
     setNotice('')
     setWorkingId(storeId)
@@ -1368,10 +1370,23 @@ export function AdminStoreReviewPage() {
                         type="button"
                         className="danger-btn compact-btn"
                         disabled={workingId === report.store.id}
-                        onClick={() => void deleteReportedStoreForFraud(report.store!.id, report.store!.shop_name)}
+                        onClick={() => setFraudTarget({ id: report.store!.id, name: report.store!.shop_name })}
                       >
                         {isRemovingStore ? 'Removing…' : 'Remove store for fraud / abuse'}
                       </button>
+                    )}
+                    {fraudTarget && report.store && fraudTarget.id === report.store.id && (
+                      <DestructiveActionDialog
+                        title="Remove this store for fraud or abuse?"
+                        description="This permanently deletes the store and everything it owns, and blocks the owner from registering another store. This cannot be undone."
+                        confirmationText={fraudTarget.name}
+                        confirmLabel="Remove store"
+                        onCancel={() => setFraudTarget(null)}
+                        onConfirm={async () => {
+                          await deleteReportedStoreForFraud(fraudTarget.id)
+                          setFraudTarget(null)
+                        }}
+                      />
                     )}
                     <button
                       type="button"

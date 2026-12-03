@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { adminSupabase } from '../lib/adminSupabaseClient'
 import { BusinessEvidenceReview } from '../components/BusinessEvidenceReview'
 import { getFunctionErrorMessage } from '../utils/functionError'
+import { DestructiveActionDialog } from '../components/DestructiveActionDialog'
 
 type StoreItem = {
   store_id: string
@@ -19,6 +20,7 @@ function StoreVerificationCard({ item, onChanged }: { item: StoreItem; onChanged
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [revokeReason, setRevokeReason] = useState('')
+  const [confirmRevoke, setConfirmRevoke] = useState(false)
   const isVerified = Boolean(item.business_verified_at)
 
   const act = async (body: Record<string, unknown>) => {
@@ -67,10 +69,19 @@ function StoreVerificationCard({ item, onChanged }: { item: StoreItem; onChanged
             type="button"
             className="secondary-btn compact-btn"
             disabled={busy || item.is_own_store || !revokeReason.trim()}
-            onClick={() => void act({ action: 'revoke', storeId: item.store_id, reason: revokeReason })}
+            onClick={() => setConfirmRevoke(true)}
           >
             Remove Business verified badge
           </button>
+          {confirmRevoke && (
+            <DestructiveActionDialog
+              title="Remove the Business verified badge?"
+              description="The store loses its badge and its verification must be done again. The reason you entered is saved in the audit history."
+              confirmLabel="Remove badge"
+              onCancel={() => setConfirmRevoke(false)}
+              onConfirm={async () => { await act({ action: 'revoke', storeId: item.store_id, reason: revokeReason }); setConfirmRevoke(false) }}
+            />
+          )}
         </div>
       ) : (
         <div className="admin-verification-controls">

@@ -25,6 +25,7 @@ import { getMarketplaceRootUrl, getStoreSubdomain, getStoreUrl } from './utils/s
 import { recordBoostEvent } from './utils/visibilityBoosts'
 import { supabase } from './lib/supabaseClient'
 import { SiteAnnouncementBar } from './components/SiteAnnouncementBar'
+import { GuestWelcomePrompt } from './features/onboarding/GuestWelcomePrompt'
 import { StoreGuestInbox } from './features/store-messaging/StoreGuestInbox'
 
 function SlowlyFlashingMarketSpaceTemplate({ message = 'Loading MarketSpace...' }: { message?: string }) {
@@ -412,6 +413,7 @@ export function AppContent() {
     return (
       <div className="standalone-store-site" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
         <SiteAnnouncementBar />
+        <GuestWelcomePrompt ready={!loading} signedIn={Boolean(session)} isTenantSite storeName={tenantStore.shopName} />
         {message ? <div className="status-banner">{message}</div> : null}
         <Routes>
           <Route path="/" element={<Navigate to={`/store/${encodeURIComponent(tenantStore.userId)}`} replace />} />
@@ -431,6 +433,7 @@ export function AppContent() {
     return (
       <div className="standalone-store-site" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
         <SiteAnnouncementBar />
+        <GuestWelcomePrompt ready={!loading} signedIn={Boolean(session)} />
         {message ? <div className="status-banner">{message}</div> : null}
         <Routes>
           <Route
@@ -496,6 +499,7 @@ export function AppContent() {
 
   return (
     <>
+      <GuestWelcomePrompt ready={!loading} signedIn={Boolean(session)} />
       <Shell
         session={session}
         activeCategories={activeCategories}

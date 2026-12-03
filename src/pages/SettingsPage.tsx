@@ -59,6 +59,7 @@ export function SettingsPage({
     const profilePhone = formatZambianPhoneNumber(profile?.phone_number)
     const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false)
     const [isDesktopNavigationCollapsed, setIsDesktopNavigationCollapsed] = useState(false)
+    const [clearTarget, setClearTarget] = useState<'history' | 'searches' | null>(null)
     const [destructiveAction, setDestructiveAction] = useState<'disable-store' | 'restore-store' | 'delete-store' | 'delete-account' | null>(null)
     const [listingToDelete, setListingToDelete] = useState<Listing | null>(null)
 
@@ -467,7 +468,7 @@ export function SettingsPage({
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Browsing History</h3>
                             {browsingHistory.length > 0 && (
-                                <button className="secondary-btn compact-btn" onClick={clearBrowsingHistory}>Clear History</button>
+                                <button className="secondary-btn compact-btn" onClick={() => setClearTarget('history')}>Clear History</button>
                             )}
                         </div>
                         {browsingHistory.length === 0 ? (
@@ -488,7 +489,7 @@ export function SettingsPage({
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Recent Search Queries</h3>
                             {searchHistory.length > 0 && (
-                                <button className="secondary-btn compact-btn" onClick={clearSearchHistory}>Clear Searches</button>
+                                <button className="secondary-btn compact-btn" onClick={() => setClearTarget('searches')}>Clear Searches</button>
                             )}
                         </div>
                         {searchHistory.length === 0 ? (
@@ -540,6 +541,19 @@ export function SettingsPage({
                         )}
                     </div>
                 </div>
+            )}
+            {clearTarget && (
+                <DestructiveActionDialog
+                    title={clearTarget === 'history' ? 'Clear your browsing history?' : 'Clear your recent searches?'}
+                    description="This removes the list from this device. It cannot be undone."
+                    confirmLabel={clearTarget === 'history' ? 'Clear history' : 'Clear searches'}
+                    onCancel={() => setClearTarget(null)}
+                    onConfirm={async () => {
+                        if (clearTarget === 'history') clearBrowsingHistory()
+                        else clearSearchHistory()
+                        setClearTarget(null)
+                    }}
+                />
             )}
             {listingToDelete && (
                 <DestructiveActionDialog

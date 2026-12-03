@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { adminSupabase } from '../lib/adminSupabaseClient'
+import { DestructiveActionDialog } from '../components/DestructiveActionDialog'
 import './AdminAnnouncementsPage.css'
 
 type SiteAnnouncement = {
@@ -17,6 +18,7 @@ export function AdminAnnouncementsPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [confirmRemove, setConfirmRemove] = useState(false)
 
   const loadAnnouncement = useCallback(async () => {
     setError('')
@@ -104,9 +106,18 @@ export function AdminAnnouncementsPage() {
               <p>{announcement.body}</p>
               <small>Published {new Date(announcement.created_at).toLocaleString()}</small>
             </div>
-            <button type="button" className="secondary-btn" disabled={saving} onClick={() => void dismiss()}>
+            <button type="button" className="secondary-btn" disabled={saving} onClick={() => setConfirmRemove(true)}>
               Remove from site
             </button>
+            {confirmRemove && (
+              <DestructiveActionDialog
+                title="Remove this announcement?"
+                description="The announcement will disappear for every visitor. You can publish a new one later."
+                confirmLabel="Remove announcement"
+                onCancel={() => setConfirmRemove(false)}
+                onConfirm={async () => { await dismiss(); setConfirmRemove(false) }}
+              />
+            )}
           </article>
         ) : <p>No announcement is currently published.</p>}
       </section>
