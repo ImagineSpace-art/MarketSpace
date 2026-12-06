@@ -1,20 +1,27 @@
 /** Shared input rules used by the browser, the Edge Functions and the tests. */
 
-/** Letters A–Z only. A single space, hyphen or apostrophe may separate parts (Mary-Ann, O'Neil). */
+/**
+ * Person names: letters from any alphabet (so José, Zoë and Chileshe all work), plus a single space
+ * or apostrophe between parts (Ng'ambi, O'Neil, De Souza). Numbers, hyphens, underscores, slashes,
+ * equal signs and other symbols are not allowed.
+ */
 export function sanitizePersonName(value: string) {
   return value
-    .replace(/[’‘`]/g, "'")
-    .replace(/[^A-Za-z '-]/g, '')
+    .normalize('NFC')
+    .replace(/[’‘`ʼ]/g, "'")
+    .replace(/[^\p{L}\p{M} ']/gu, '')
     .replace(/ {2,}/g, ' ')
 }
 
+const PERSON_NAME_PATTERN = /^\p{L}[\p{L}\p{M}]*(?:[ '][\p{L}][\p{L}\p{M}]*)*$/u
+
 export function validatePersonName(value: string, label = 'Name') {
-  const name = value.trim()
+  const name = value.normalize('NFC').replace(/[’‘`ʼ]/g, "'").trim()
   if (!name) return `Enter your ${label.toLowerCase()}.`
-  if (name.length < 2) return `${label} must contain at least 2 letters.`
+  if (name.replace(/[^\p{L}]/gu, '').length < 2) return `${label} must contain at least 2 letters.`
   if (name.length > 80) return `${label} must be 80 characters or fewer.`
-  if (!/^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/.test(name)) {
-    return `${label} can only contain the letters A to Z (spaces, hyphens and apostrophes are allowed between letters, no numbers).`
+  if (!PERSON_NAME_PATTERN.test(name)) {
+    return `${label} can only contain letters, with a space or apostrophe between parts (for example Ng'ambi). No numbers or symbols.`
   }
   return ''
 }
