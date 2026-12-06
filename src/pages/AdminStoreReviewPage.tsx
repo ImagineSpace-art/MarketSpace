@@ -1499,34 +1499,77 @@ export function AdminStoreReviewPage() {
                 <div>
                   <p className="admin-eyebrow">APPLICATION DETAILS</p>
                   <h3>{application.shop_name}</h3>
-                  <p>{application.subdomain}.marketspace · {application.store_type.replaceAll('_', ' ')} · {application.category} · Submitted {new Date(application.created_at).toLocaleString()}</p>
                 </div>
                 <strong className={application.checks?.flagged ? 'is-flagged' : 'is-passed'}>
                   {application.checks?.flagged ? 'Flagged for manual checks' : 'Automated checks passed'}
                 </strong>
               </div>
 
-              <p>{application.description}</p>
+              <dl className="admin-application-summary">
+                <div>
+                  <dt>Store URL</dt>
+                  <dd>{application.subdomain}.marketspace</dd>
+                </div>
+                <div>
+                  <dt>Store type</dt>
+                  <dd>{application.store_type.replaceAll('_', ' ')}</dd>
+                </div>
+                <div>
+                  <dt>Category</dt>
+                  <dd>{application.category}</dd>
+                </div>
+                <div>
+                  <dt>Application submitted</dt>
+                  <dd>{new Date(application.created_at).toLocaleString()}</dd>
+                </div>
+              </dl>
+              <section className="admin-application-description">
+                <h4>Store description</h4>
+                <p>{application.description || 'No description provided.'}</p>
+              </section>
               <div className="admin-application-evidence">
                 <section>
                   <h4>Owner identity</h4>
-                  <p>{application.identity?.legal_name || 'Missing'} · DOB {application.identity?.date_of_birth || '—'}</p>
-                  <p>{application.identity?.residential_address || 'No residential address'}</p>
+                  <dl className="admin-application-data">
+                    <div><dt>Legal name</dt><dd>{application.identity?.legal_name || 'Not provided'}</dd></div>
+                    <div><dt>Date of birth</dt><dd>{application.identity?.date_of_birth || 'Not provided'}</dd></div>
+                    <div><dt>Residential address</dt><dd>{application.identity?.residential_address || 'Not provided'}</dd></div>
+                  </dl>
                   <div className="admin-application-identity-images">
-                    {application.identity?.id_image_url && <img src={application.identity.id_image_url} alt="Government ID submitted for verification" />}
-                    {application.identity?.selfie_url && <img src={application.identity.selfie_url} alt="Owner selfie submitted for verification" />}
+                    {application.identity?.id_image_url && (
+                      <figure>
+                        <figcaption>Government ID photo</figcaption>
+                        <img src={application.identity.id_image_url} alt="Government ID submitted for verification" />
+                      </figure>
+                    )}
+                    {application.identity?.selfie_url && (
+                      <figure>
+                        <figcaption>Owner selfie</figcaption>
+                        <img src={application.identity.selfie_url} alt="Owner selfie submitted for verification" />
+                      </figure>
+                    )}
                   </div>
                 </section>
                 <section>
                   <h4>Store and location</h4>
-                  <p>{application.address}</p>
-                  <p>Support: {[application.customer_care?.email, application.customer_care?.phone].filter(Boolean).join(' · ') || 'Not provided'}</p>
+                  <dl className="admin-application-data">
+                    <div><dt>Store address</dt><dd>{application.address || 'Not provided'}</dd></div>
+                    <div><dt>Support email</dt><dd>{application.customer_care?.email || 'Not provided'}</dd></div>
+                    <div><dt>Support phone</dt><dd>{application.customer_care?.phone || 'Not provided'}</dd></div>
+                    <div>
+                      <dt>Location verification method</dt>
+                      <dd>{application.location?.verification_method === 'video' ? 'Video call requested' : 'Photo proof'}</dd>
+                    </div>
+                  </dl>
                   {application.location?.verification_method === 'video'
-                    ? <p>Owner requested a reviewer video call for location verification.</p>
+                    ? <p>The owner requested a reviewer video call for location verification.</p>
                     : application.location?.proof_url
                     ? <>
                       <p>Review the photo against the declared store address and marketplace location.</p>
-                      <img className="admin-application-location-image" src={application.location.proof_url} alt="Private location verification photo" />
+                      <figure className="admin-application-location-proof">
+                        <figcaption>Private location verification photo</figcaption>
+                        <img className="admin-application-location-image" src={application.location.proof_url} alt="Private location verification photo" />
+                      </figure>
                     </>
                     : <p>No location proof photo; arrange video call or request resubmission.</p>}
                 </section>
