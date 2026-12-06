@@ -3,20 +3,21 @@ import { isValidEmail, sanitizePersonName, validatePersonName } from './inputVal
 
 describe('person names', () => {
   test('accepts letters from any alphabet, spaces and apostrophes', () => {
-    for (const name of ['Alex', "Ng'ambi", "O'Neil", 'De Souza', 'Li', 'José', 'Zoë', 'Chileshe Mwansa', 'Ñuñez', 'Łukasz']) expect(validatePersonName(name)).toBe('')
+    for (const name of ['Alex', "Ng'ambi", "O'Neil", 'De Souza', 'Li', 'José', 'Zoë', 'Chileshe Mwansa', 'Ñuñez', 'Łukasz', 'Mary-Ann', 'Jean-Pierre', 'Smith-Jones']) expect(validatePersonName(name)).toBe('')
   })
   test('accepts curly apostrophes', () => {
     expect(validatePersonName('Ng’ambi')).toBe('')
   })
   test('rejects numbers, hyphens and symbols', () => {
-    for (const name of ['Alex2', '123', 'A', 'Al3x', 'Jo@n', 'Mary-Ann', 'Al_ex', 'Al/ex', 'Al=ex', '-Alex', "'Alex", "Alex'", "Al''ex", 'Alex  ', '<b>x</b>', '']) {
+    for (const name of ['Alex2', '123', 'A', 'Al3x', 'Jo@n', 'Anne--Marie', 'Al_ex', 'Al/ex', 'Al=ex', '-Alex', 'Alex-', "'Alex", "Alex'", "Al''ex", 'Alex  ', '<b>x</b>', '']) {
       if (name === 'Alex  ') continue
       expect(validatePersonName(name)).not.toBe('')
     }
   })
-  test('sanitizer strips everything except letters, space and apostrophe', () => {
+  test('sanitizer strips everything except letters, space, hyphen and apostrophe', () => {
     expect(sanitizePersonName('Al3x_99!')).toBe('Alx')
-    expect(sanitizePersonName('Mary-Ann')).toBe('MaryAnn')
+    expect(sanitizePersonName('Mary-Ann')).toBe('Mary-Ann')
+    expect(sanitizePersonName('Al_ex/=1')).toBe('Alex')
     expect(sanitizePersonName('Mary  Ann')).toBe('Mary Ann')
     expect(sanitizePersonName('Ng’ambi')).toBe("Ng'ambi")
     expect(sanitizePersonName('José')).toBe('José')
