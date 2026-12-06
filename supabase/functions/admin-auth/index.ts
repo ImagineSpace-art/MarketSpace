@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isValidEmail } from '../_shared/inputValidation.ts'
 
 const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN') || ''
 const corsHeaders = {
@@ -23,7 +24,7 @@ function getString(value: unknown) {
 }
 
 function isEmail(value: string) {
-  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+  return isValidEmail(value)
 }
 
 async function hashIdentifier(value: string, secret: string) {

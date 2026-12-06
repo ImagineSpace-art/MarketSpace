@@ -93,6 +93,10 @@ export async function fetchStoreAnalytics(
     const startDateIso = startDate.toISOString()
 
     // 1. Fetch all analytics events for this seller in the date range
+    // sellerId is placed inside a filter string, so only accept a UUID.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sellerId)) {
+        throw new Error('Invalid seller id.')
+    }
     const { data: eventsData } = await supabase
         .from('analytics_events')
         .select('*')

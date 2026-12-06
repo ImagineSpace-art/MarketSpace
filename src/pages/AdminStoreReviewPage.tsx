@@ -566,7 +566,7 @@ export function AdminStoreReviewPage() {
     setRecipientsLoading(true)
     const query = adminSupabase.from('public_profiles').select('user_id, username').limit(50)
     const { data, error: recipientsError } = recipientSearch.trim()
-      ? await query.ilike('username', `%${recipientSearch.trim()}%`)
+      ? await query.ilike('username', `%${recipientSearch.trim().replace(/[\\%_]/g, '\\$&')}%`)
       : await query.order('username', { ascending: true })
     if (recipientsError) {
       setError(`Users could not be loaded: ${recipientsError.message}`)
