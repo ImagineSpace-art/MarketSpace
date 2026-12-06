@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { isValidEmail, sanitizePersonName, validatePersonName } from './inputValidation.ts'
 
 describe('person names', () => {

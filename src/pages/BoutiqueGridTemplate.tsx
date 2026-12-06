@@ -9,7 +9,6 @@ import { PILOT_MALL } from '../features/marketplace/storeLocations'
 import { STORE_ACCENT_PALETTE } from '../features/store-templates/storeTemplateSchema'
 import {
   getBoutiqueGridDepartments,
-  getBoutiqueGridListings,
   type BoutiqueGridSortOrder,
 } from '../features/store-templates/boutiqueGridModel'
 import { filterStoreListings, getStoreListingConditions, hasActiveStoreListingFilters } from '../features/store-templates/storeListingSearch'

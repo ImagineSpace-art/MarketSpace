@@ -446,7 +446,7 @@ export function ProfilePage({
                                                             <div key={ad.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', paddingBottom: '6px', borderBottom: '1px solid var(--border)' }}>
                                                                 <span>{ad.adTitle}</span>
                                                                 <span className="badge" style={{ background: ad.moderation_status === 'approved' && ad.status === 'Active' ? '#e2f0d9' : '#fef3c7', color: ad.moderation_status === 'rejected' ? '#b91c1c' : '#92400e' }}>
-                                                                    {ad.moderation_status === 'pending' ? 'Pending review' : ad.moderation_status === 'rejected' ? 'Rejected' : ad.moderation_status === 'removed' ? 'Removed' : ad.status} ({ad.duration})
+                                                                    {ad.moderation_status === 'pending' ? 'Pending review' : ad.moderation_status === 'rejected' ? 'Rejected' : ad.moderation_status === 'removed' ? 'Removed' : ad.status}{ad.endDate ? ` · ends ${new Date(ad.endDate).toLocaleDateString()}` : ''}
                                                                 </span>
                                                             </div>
                                                         ))
