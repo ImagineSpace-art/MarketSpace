@@ -1,14 +1,34 @@
-export function formatZMWPrice(price: string | number | undefined | null): string {
-  if (price === undefined || price === null || price === '') return 'ZMW 0'
-  const str = String(price).trim()
-  
-  // Remove existing currency prefixes like ZMW, K, $, EUR, € and commas
-  const cleaned = str.replace(/^(ZMW|K|\$|EUR|€|\s)+/i, '').replace(/,/g, '').trim()
-  const num = parseFloat(cleaned)
-  
-  if (isNaN(num)) {
-    return str.startsWith('ZMW') ? str : `ZMW ${str}`
+export function formatZMWPrice(
+  price: string | number | undefined | null,
+): string {
+  // If no price was supplied, display zero.
+  if (price === undefined || price === null || price === '') {
+    return 'ZMW 0'
   }
-  
-  return `ZMW ${num.toLocaleString('en-US')}`
+
+  // Convert the supplied value to text and remove spaces at the beginning/end.
+  const originalPriceText = String(price).trim()
+
+  // Remove currency labels, symbols and thousands separators.
+  const priceWithoutCurrency = originalPriceText
+    .replace(/^(ZMW|K|\$|EUR|€|\s)+/i, '')
+    .replace(/,/g, '')
+    .trim()
+
+  // Convert the cleaned text into a number.
+  const numericPrice = parseFloat(priceWithoutCurrency)
+
+  // If the text is not a valid number, keep the original text.
+  if (isNaN(numericPrice)) {
+    if (originalPriceText.startsWith('ZMW')) {
+      return originalPriceText
+    }
+
+    return `ZMW ${originalPriceText}`
+  }
+
+  // Add thousand separators and the Zambian Kwacha currency label.
+  const formattedPrice = numericPrice.toLocaleString('en-US')
+
+  return `ZMW ${formattedPrice}`
 }
