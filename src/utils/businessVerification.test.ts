@@ -3,7 +3,8 @@ import {
   BUSINESS_DOCUMENT_TYPES,
   canGrantBusinessVerification,
   isBusinessDocumentType,
-  isChallengeCodeLive,
+  isValidVideoCallContact,
+  isVideoCallPlatform,
   isValidDocumentNumber,
   isValidEndorserPhone,
   isValidPersonOrRole,
@@ -114,16 +115,23 @@ describe('granting Business verified', () => {
   })
 })
 
-describe('live-presence code expiry', () => {
-  const now = new Date('2026-11-24T12:00:00Z')
-
-  it('is live before the expiry time', () => {
-    expect(isChallengeCodeLive('2026-11-24T12:20:00Z', now)).toBe(true)
+describe('video call contact', () => {
+  it('accepts a Zambian WhatsApp number', () => {
+    expect(isValidVideoCallContact('whatsapp', '+260971234567')).toBe(true)
+    expect(isValidVideoCallContact('whatsapp', '0971234567')).toBe(false)
+    expect(isValidVideoCallContact('whatsapp', 'seller@example.com')).toBe(false)
   })
 
-  it('is not live at or after the expiry time, or for bad dates', () => {
-    expect(isChallengeCodeLive('2026-11-24T12:00:00Z', now)).toBe(false)
-    expect(isChallengeCodeLive('2026-11-24T11:59:00Z', now)).toBe(false)
-    expect(isChallengeCodeLive('not a date', now)).toBe(false)
+  it('accepts an email address for Google Meet', () => {
+    expect(isValidVideoCallContact('google_meet', 'seller@example.com')).toBe(true)
+    expect(isValidVideoCallContact('google_meet', '+260971234567')).toBe(false)
+    expect(isValidVideoCallContact('google_meet', 'not an email')).toBe(false)
+  })
+
+  it('rejects an unknown platform', () => {
+    expect(isVideoCallPlatform('whatsapp')).toBe(true)
+    expect(isVideoCallPlatform('google_meet')).toBe(true)
+    expect(isVideoCallPlatform('skype')).toBe(false)
+    expect(isValidVideoCallContact('skype', 'seller@example.com')).toBe(false)
   })
 })

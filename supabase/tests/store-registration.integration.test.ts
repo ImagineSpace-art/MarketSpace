@@ -257,11 +257,9 @@ describe.skipIf(!enabled)('store registration Supabase integration', () => {
     expect(documentReviewError).toBeNull()
     const { error: videoInsertError } = await admin.from('store_video_checks').insert({
       store_id: store.id,
-      challenge_code: 'MS-1234',
-      code_expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      call_platform: 'whatsapp',
       originals_seen: true,
       shop_shown: true,
-      code_matched: true,
       status: 'passed',
       created_by: moderatorId,
       reviewed_by: moderatorId,

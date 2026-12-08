@@ -520,6 +520,8 @@ async function submitApplication(context: HandlerContext, body: Json) {
     store_type: getString(storeData.type),
     operation_type: getString(storeData.type) === 'physical' ? 'physical' : 'online',
     business_registration_number: getString(storeData.businessRegistrationNumber) || null,
+    video_call_platform: getString(businessData.videoPlatform),
+    video_call_contact: getString(businessData.videoContact),
     customer_care: {
       policies: Array.isArray(getStepData(data, 'policies').storePolicies)
         ? getStepData(data, 'policies').storePolicies

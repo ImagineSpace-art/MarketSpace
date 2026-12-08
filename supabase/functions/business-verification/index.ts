@@ -2,7 +2,6 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
   canGrantBusinessVerification,
   isBusinessDocumentType,
-  isChallengeCodeLive,
   isValidDocumentNumber,
   isValidEndorserPhone,
   isValidPersonOrRole,
@@ -129,7 +128,7 @@ async function signedUrl(context: Context, path: string | null) {
 async function loadOwnStore(context: Context) {
   const { data, error } = await context.admin
     .from('stores')
-    .select('id, shop_name, status, business_verified_at')
+    .select('id, shop_name, status, business_verified_at, video_call_platform, video_call_contact')
     .eq('user_id', context.userId)
     .maybeSingle()
   if (error) throw new Error('Your store could not be loaded.')
@@ -149,7 +148,7 @@ async function getStatus(context: Context) {
       .select('id, doc_type, doc_number, status, reason, created_at, reviewed_at')
       .eq('store_id', store.id).order('created_at', { ascending: false }).limit(5),
     context.admin.from('store_video_checks')
-      .select('id, challenge_code, code_expires_at, status, notes, created_at, reviewed_at')
+      .select('id, call_platform, status, notes, created_at, reviewed_at')
       .eq('store_id', store.id).order('created_at', { ascending: false }).limit(1),
     context.admin.from('store_endorsements')
       .select('id, endorser_name, endorser_role, status, notes, created_at, reviewed_at')
@@ -171,17 +170,16 @@ async function getStatus(context: Context) {
       businessVerifiedAt: store.business_verified_at,
     },
     documents: documents.data || [],
-    // The code is only shown while it is live, so the seller can hold it up during the call.
+    videoCall: {
+      platform: store.video_call_platform,
+      contact: store.video_call_contact,
+    },
     videoCheck: latestVideo
       ? {
           id: latestVideo.id,
           status: latestVideo.status,
           notes: latestVideo.notes,
           reviewedAt: latestVideo.reviewed_at,
-          challengeCode: latestVideo.status === 'pending' && isChallengeCodeLive(latestVideo.code_expires_at)
-            ? latestVideo.challenge_code
-            : null,
-          codeExpiresAt: latestVideo.status === 'pending' ? latestVideo.code_expires_at : null,
         }
       : null,
     endorsements: endorsements.data || [],
@@ -341,7 +339,7 @@ async function loadQueue(context: Context, body: Json) {
 
   const { data: stores, error: storesError } = storeIds.length
     ? await context.admin.from('stores')
-        .select('id, user_id, shop_name, subdomain, status, business_verified_at')
+        .select('id, user_id, shop_name, subdomain, status, business_verified_at, video_call_platform, video_call_contact')
         .in('id', storeIds).in('status', ['approved', 'awaiting_verification'])
     : { data: [], error: null }
   if (storesError) throw new Error('Stores could not be loaded.')
@@ -359,6 +357,8 @@ async function loadQueue(context: Context, body: Json) {
       store_status: store.status,
       is_own_store: store.user_id === context.userId,
       business_verified_at: store.business_verified_at,
+      video_call_platform: store.video_call_platform,
+      video_call_contact: store.video_call_contact,
       can_grant: canGrantBusinessVerification({
         documents: storeDocuments,
         videoChecks: storeVideoChecks,
@@ -377,11 +377,9 @@ async function loadQueue(context: Context, body: Json) {
       video_checks: storeVideoChecks.slice(0, 3).map(row => ({
         id: row.id,
         status: row.status,
-        challenge_code: row.challenge_code,
-        code_expires_at: row.code_expires_at,
+        call_platform: row.call_platform,
         originals_seen: row.originals_seen,
         shop_shown: row.shop_shown,
-        code_matched: row.code_matched,
         notes: row.notes,
         created_at: row.created_at,
       })),
@@ -409,7 +407,7 @@ async function loadStoreEvidence(context: Context, body: Json) {
 
   const { data: store, error: storeError } = await context.admin
     .from('stores')
-    .select('id, user_id, shop_name, subdomain, status, business_verified_at')
+    .select('id, user_id, shop_name, subdomain, status, business_verified_at, video_call_platform, video_call_contact')
     .eq('id', storeId)
     .maybeSingle()
   if (storeError || !store) return fail('Store evidence could not be loaded.', 404)
@@ -430,6 +428,8 @@ async function loadStoreEvidence(context: Context, body: Json) {
       subdomain: store.subdomain,
       store_status: store.status,
       business_verified_at: store.business_verified_at,
+      video_call_platform: store.video_call_platform,
+      video_call_contact: store.video_call_contact,
       is_own_store: store.user_id === context.userId,
     },
     can_grant: canGrantBusinessVerification({
@@ -450,11 +450,9 @@ async function loadStoreEvidence(context: Context, body: Json) {
     video_checks: (videoChecks.data || []).map(row => ({
       id: row.id,
       status: row.status,
-      challenge_code: row.challenge_code,
-      code_expires_at: row.code_expires_at,
+      call_platform: row.call_platform,
       originals_seen: row.originals_seen,
       shop_shown: row.shop_shown,
-      code_matched: row.code_matched,
       notes: row.notes,
       created_at: row.created_at,
     })),
@@ -518,7 +516,6 @@ async function moderate(context: Context, action: string, body: Json) {
       p_decision: decision,
       p_originals_seen: body.originalsSeen === true,
       p_shop_shown: body.shopShown === true,
-      p_code_matched: body.codeMatched === true,
       p_notes: notes,
     })
     if (error) return rpcFailure(error, 'The video check result could not be saved.')

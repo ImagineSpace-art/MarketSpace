@@ -23,8 +23,6 @@ type VideoCheck = {
   id: string
   status: 'pending' | 'passed' | 'failed'
   notes: string | null
-  challengeCode: string | null
-  codeExpiresAt: string | null
 }
 
 type EndorsementRow = {
@@ -47,6 +45,7 @@ type StatusResponse = {
   } | null
   documents?: DocumentRow[]
   videoCheck?: VideoCheck | null
+  videoCall?: { platform: string | null; contact: string | null } | null
   endorsements?: EndorsementRow[]
 }
 
@@ -125,13 +124,6 @@ export function BusinessVerificationPanel() {
     }
   }, [reloadKey])
 
-  // While a live-presence code is showing, keep the seller's view fresh during the call.
-  const liveCode = status?.videoCheck?.challengeCode
-  useEffect(() => {
-    if (!liveCode) return
-    const timer = window.setInterval(refresh, 20000)
-    return () => window.clearInterval(timer)
-  }, [liveCode, refresh])
 
   const submitDocument = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -224,6 +216,11 @@ export function BusinessVerificationPanel() {
   const verifiedDocument = documents.find(row => row.status === 'verified')
   const confirmedEndorsement = endorsements.find(row => row.status === 'confirmed')
   const video = status.videoCheck
+  const callText = status.videoCall?.platform === 'whatsapp'
+    ? `WhatsApp (${status.videoCall.contact || ''})`
+    : status.videoCall?.platform === 'google_meet'
+      ? `Google Meet (${status.videoCall.contact || ''})`
+      : ''
   const documentDone = Boolean(verifiedDocument)
   const endorsementDone = Boolean(confirmedEndorsement)
   const videoDone = video?.status === 'passed'
@@ -306,20 +303,18 @@ export function BusinessVerificationPanel() {
 
       <div style={stepStyle}>
         <strong>2. Video call — {videoDone ? 'Passed' : video ? stepLabel(video.status) : 'Not started'}</strong>
-        {video?.challengeCode ? (
-          <div role="status" style={{ display: 'grid', gap: '6px' }}>
-            <p>A moderator has started your call check. Write this code on paper and hold it up in front of your shop on the call:</p>
-            <p style={{ fontSize: '1.8rem', fontWeight: 800, letterSpacing: '0.08em' }}>{video.challengeCode}</p>
-            {video.codeExpiresAt && <small>Valid until {new Date(video.codeExpiresAt).toLocaleTimeString()}.</small>}
-          </div>
+        {video?.status === 'pending' ? (
+          <p role="status">
+            A moderator is arranging your call{callText ? ` on ${callText}` : ''}. Have your original documents ready and be at your shop.
+          </p>
         ) : video?.status === 'failed' && video.notes ? (
           <p role="status">Not accepted: {video.notes} A moderator will arrange another call.</p>
         ) : videoDone ? (
           <p>Your call check passed.</p>
         ) : canSubmitEvidence ? (
           <p>
-            After your document is accepted, a moderator will contact you to arrange a short video call. Have your
-            original documents ready and be at your shop.
+            After your document is accepted, a moderator will contact you{callText ? ` on ${callText}` : ''} to arrange a short video call.
+            Have your original documents ready and be at your shop.
           </p>
         ) : null}
       </div>

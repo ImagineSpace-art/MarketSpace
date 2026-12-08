@@ -20,6 +20,11 @@ import {
   isValidEndorserPhone,
   isValidPersonOrRole,
   type BusinessDocumentType,
+  type VideoCallPlatform,
+  VIDEO_CALL_PLATFORMS,
+  VIDEO_CALL_PLATFORM_LABELS,
+  isValidVideoCallContact,
+  videoCallContactMessage,
 } from '../../supabase/functions/_shared/businessVerificationValidation'
 import { isValidEmail, sanitizePersonName, validatePersonName } from '../../supabase/functions/_shared/inputValidation'
 
@@ -64,6 +69,8 @@ type RegistrationData = {
     endorserRole: string
     endorserPhone: string
     letterPath: string
+    videoPlatform: VideoCallPlatform
+    videoContact: string
   }
   policies: {
     termsAccepted: boolean
@@ -114,6 +121,8 @@ const INITIAL_DATA: RegistrationData = {
     endorserRole: '',
     endorserPhone: '',
     letterPath: '',
+    videoPlatform: 'whatsapp',
+    videoContact: '',
   },
   policies: {
     termsAccepted: false,
@@ -546,6 +555,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
         if (!isValidPersonOrRole(data.business.endorserRole)) throw new Error('Enter the endorser’s role, for example Iringa Mall management.')
         if (!isValidEndorserPhone(data.business.endorserPhone)) throw new Error('Enter the endorser phone number as +260 followed by 9 digits, not starting with 0.')
         if (!data.business.letterPath) throw new Error('Upload a photo of the signed endorsement letter.')
+        if (!isValidVideoCallContact(data.business.videoPlatform, data.business.videoContact)) throw new Error(videoCallContactMessage(data.business.videoPlatform))
         await saveDraft(5)
       } else if (step === 6) {
         if (!termsDocument) throw new Error(termsError || 'MarketSpace terms are unavailable. Please try again later.')
@@ -833,7 +843,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
       {step === 5 && (
         <div className="store-wizard-fields">
           <p className="store-wizard-description">
-            A moderator will arrange a short video call to finish verification. Your store goes live once all checks pass.
+            A moderator will arrange a short video call on WhatsApp or Google Meet to finish verification. Choose which one suits you below. Your store goes live once all checks pass.
           </p>
           <label>Business document type
             <select
@@ -882,6 +892,32 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
           <label>Endorser phone
             <PhoneInput value={data.business.endorserPhone} onChange={endorserPhone => update('business', { endorserPhone })} required />
           </label>
+          <label>Video call platform <span className="store-wizard-help">The moderator will call you here to see your documents and shop</span>
+            <select
+              value={data.business.videoPlatform}
+              onChange={event => update('business', { videoPlatform: event.target.value as VideoCallPlatform, videoContact: '' })}
+            >
+              {VIDEO_CALL_PLATFORMS.map(platform => (
+                <option key={platform} value={platform}>{VIDEO_CALL_PLATFORM_LABELS[platform]}</option>
+              ))}
+            </select>
+          </label>
+          {data.business.videoPlatform === 'whatsapp' ? (
+            <label>Your WhatsApp number
+              <PhoneInput value={data.business.videoContact} onChange={videoContact => update('business', { videoContact })} required />
+            </label>
+          ) : (
+            <label>Your Google Meet email address <span className="store-wizard-help">The moderator sends the Meet invitation here</span>
+              <input
+                type="email"
+                value={data.business.videoContact}
+                onChange={event => update('business', { videoContact: event.target.value })}
+                maxLength={254}
+                autoComplete="email"
+                required
+              />
+            </label>
+          )}
           <label className="store-wizard-upload">
             <span>Endorsement letter photo</span>
             <small>{data.business.letterPath ? 'Private image uploaded' : 'JPEG, PNG, or WebP · max 8 MB · EXIF removed'}</small>
@@ -937,6 +973,7 @@ export function StoreRegistrationWizard({ userId, onCancel }: StoreRegistrationW
             <dt>Location verification</dt><dd>{data.location.verificationMethod === 'photo' ? (data.location.proofPath ? 'Photo submitted for admin review' : 'Photo required') : 'Video call requested'}</dd>
             <dt>Business document</dt><dd>{BUSINESS_DOCUMENT_LABELS[data.business.docType]} · {data.business.docNumber || 'Not provided'} · {data.business.filePath ? 'Photo uploaded' : 'Photo missing'}</dd>
             <dt>Endorsement</dt><dd>{data.business.endorserName || 'Name missing'} · {data.business.endorserRole || 'Role missing'} · {data.business.endorserPhone || 'Phone missing'} · {data.business.letterPath ? 'Letter uploaded' : 'Letter missing'}</dd>
+            <dt>Video call</dt><dd>{VIDEO_CALL_PLATFORM_LABELS[data.business.videoPlatform]} · {data.business.videoContact || 'Contact missing'}</dd>
           </dl>
           {data.policies.storePolicies.length > 0 && (
             <section aria-label="Your store policies">

@@ -4,7 +4,6 @@ import { getFunctionErrorMessage } from '../utils/functionError'
 import {
   BUSINESS_DOCUMENT_LABELS,
   canGrantBusinessVerification,
-  isChallengeCodeLive,
   type BusinessDocumentType,
 } from '../../supabase/functions/_shared/businessVerificationValidation'
 
@@ -20,8 +19,7 @@ type DocumentRow = {
 type VideoCheckRow = {
   id: string
   status: 'pending' | 'passed' | 'failed'
-  challenge_code: string
-  code_expires_at: string
+  call_platform: string | null
   notes: string | null
 }
 
@@ -36,7 +34,7 @@ type EndorsementRow = {
 }
 
 type EvidenceResponse = {
-  store: { store_status: string; business_verified_at: string | null; is_own_store: boolean }
+  store: { store_status: string; business_verified_at: string | null; is_own_store: boolean; video_call_platform?: string | null; video_call_contact?: string | null }
   documents: DocumentRow[]
   video_checks: VideoCheckRow[]
   endorsements: EndorsementRow[]
@@ -77,6 +75,12 @@ function statusText(status: string) {
   return status.replaceAll('_', ' ')
 }
 
+function callLabel(store: { video_call_platform?: string | null; video_call_contact?: string | null }) {
+  const platform = store.video_call_platform === 'google_meet' ? 'Google Meet' : store.video_call_platform === 'whatsapp' ? 'WhatsApp' : ''
+  if (!platform) return 'a platform you agree with the seller (the seller gave no preference)'
+  return `${platform} (${store.video_call_contact || 'no contact given'})`
+}
+
 export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }: Props) {
   const [evidence, setEvidence] = useState<EvidenceResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,7 +90,6 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
   const [documentReason, setDocumentReason] = useState('')
   const [originalsSeen, setOriginalsSeen] = useState(false)
   const [shopShown, setShopShown] = useState(false)
-  const [codeMatched, setCodeMatched] = useState(false)
   const [videoNotes, setVideoNotes] = useState('')
   const [phoned, setPhoned] = useState(false)
   const [endorsementNotes, setEndorsementNotes] = useState('')
@@ -200,26 +203,21 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
         {!pendingVideo && !isVerified && (
           <div style={{ display: 'grid', gap: '6px' }}>
             {latestVideo?.status === 'failed' && latestVideo.notes && <small>Last check failed: {latestVideo.notes}</small>}
-            <button type="button" className="secondary-btn compact-btn" disabled={locked} onClick={() => void act({ action: 'start_video_check', storeId })}>Start video check (generates a live code)</button>
+            <button type="button" className="secondary-btn compact-btn" disabled={locked} onClick={() => void act({ action: 'start_video_check', storeId })}>Start video check</button>
             {!verifiedDocument && <small>Tip: verify the document first so you can compare it with the originals on the call.</small>}
           </div>
         )}
         {pendingVideo && (
           <div style={{ display: 'grid', gap: '8px' }}>
             <p>
-              Ask the seller to write this code on paper and hold it in front of the shop:{' '}
-              <strong style={{ fontSize: '1.4rem', letterSpacing: '0.08em' }}>{pendingVideo.challenge_code}</strong>
-              {' '}({isChallengeCodeLive(pendingVideo.code_expires_at)
-                ? `valid until ${new Date(pendingVideo.code_expires_at).toLocaleTimeString()}`
-                : 'expired — start a new check'})
+              Call the seller on {callLabel(evidence.store)} and ask to see the original documents and the shop.
             </p>
             <label style={{ display: 'flex', gap: '8px' }}><input type="checkbox" checked={originalsSeen} onChange={event => setOriginalsSeen(event.target.checked)} /><span>I saw the original documents and they match the uploaded photos.</span></label>
             <label style={{ display: 'flex', gap: '8px' }}><input type="checkbox" checked={shopShown} onChange={event => setShopShown(event.target.checked)} /><span>The seller showed the shop sign, goods and location on camera.</span></label>
-            <label style={{ display: 'flex', gap: '8px' }}><input type="checkbox" checked={codeMatched} onChange={event => setCodeMatched(event.target.checked)} /><span>The code shown matches the code above.</span></label>
             <input type="text" placeholder="Notes (required if the check fails)" value={videoNotes} maxLength={500} onChange={event => setVideoNotes(event.target.value)} style={fieldStyle} />
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button type="button" className="primary-btn compact-btn" disabled={locked || !originalsSeen || !shopShown || !codeMatched || !isChallengeCodeLive(pendingVideo.code_expires_at)} onClick={() => void act({ action: 'record_video_check', checkId: pendingVideo.id, decision: 'passed', originalsSeen, shopShown, codeMatched, notes: videoNotes })}>Pass video check</button>
-              <button type="button" className="secondary-btn compact-btn" disabled={locked || !videoNotes.trim()} onClick={() => void act({ action: 'record_video_check', checkId: pendingVideo.id, decision: 'failed', originalsSeen, shopShown, codeMatched, notes: videoNotes })}>Fail video check</button>
+              <button type="button" className="primary-btn compact-btn" disabled={locked || !originalsSeen || !shopShown} onClick={() => void act({ action: 'record_video_check', checkId: pendingVideo.id, decision: 'passed', originalsSeen, shopShown, notes: videoNotes })}>Pass video check</button>
+              <button type="button" className="secondary-btn compact-btn" disabled={locked || !videoNotes.trim()} onClick={() => void act({ action: 'record_video_check', checkId: pendingVideo.id, decision: 'failed', originalsSeen, shopShown, notes: videoNotes })}>Fail video check</button>
             </div>
           </div>
         )}

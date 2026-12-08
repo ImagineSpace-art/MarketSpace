@@ -16,6 +16,32 @@ export const BUSINESS_DOCUMENT_LABELS: Record<BusinessDocumentType, string> = {
   lease_or_landlord_letter: 'Lease agreement or landlord letter',
 }
 
+export const VIDEO_CALL_PLATFORMS = ['whatsapp', 'google_meet'] as const
+export type VideoCallPlatform = typeof VIDEO_CALL_PLATFORMS[number]
+
+export const VIDEO_CALL_PLATFORM_LABELS: Record<VideoCallPlatform, string> = {
+  whatsapp: 'WhatsApp',
+  google_meet: 'Google Meet',
+}
+
+export function isVideoCallPlatform(value: unknown): value is VideoCallPlatform {
+  return typeof value === 'string' && (VIDEO_CALL_PLATFORMS as readonly string[]).includes(value)
+}
+
+/** WhatsApp needs a +260 number; Google Meet needs an email address the moderator can invite. */
+export function isValidVideoCallContact(platform: unknown, contact: string) {
+  const value = contact.trim()
+  if (platform === 'whatsapp') return /^\+260[1-9][0-9]{8}$/.test(value)
+  if (platform === 'google_meet') return value.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)
+  return false
+}
+
+export function videoCallContactMessage(platform: unknown) {
+  return platform === 'google_meet'
+    ? 'Enter the email address the moderator should invite to the Google Meet call.'
+    : 'Enter your WhatsApp number as +260 followed by 9 digits, not starting with 0.'
+}
+
 export type BusinessEvidenceKind = 'document' | 'endorsement'
 
 export function isBusinessDocumentType(value: unknown): value is BusinessDocumentType {
@@ -57,6 +83,8 @@ export function validateBusinessApplicationEvidence(
     endorserRole: unknown
     endorserPhone: unknown
     letterPath: unknown
+    videoPlatform?: unknown
+    videoContact?: unknown
   },
   userId: string,
 ) {
@@ -74,6 +102,10 @@ export function validateBusinessApplicationEvidence(
   if (!validateBusinessEvidencePath(asString(value.letterPath), userId, 'endorsement')) {
     return 'Upload the endorsement letter photo to your private verification folder.'
   }
+  if (!isVideoCallPlatform(value.videoPlatform)) return 'Choose WhatsApp or Google Meet for the video call.'
+  if (!isValidVideoCallContact(value.videoPlatform, asString(value.videoContact))) {
+    return videoCallContactMessage(value.videoPlatform)
+  }
   return ''
 }
 
@@ -88,9 +120,4 @@ export function canGrantBusinessVerification(evidence: {
   return evidence.documents.some(row => row.status === 'verified')
     && evidence.videoChecks.some(row => row.status === 'passed')
     && evidence.endorsements.some(row => row.status === 'confirmed')
-}
-
-export function isChallengeCodeLive(expiresAt: string | Date, now: Date = new Date()) {
-  const expires = expiresAt instanceof Date ? expiresAt : new Date(expiresAt)
-  return Number.isFinite(expires.getTime()) && expires.getTime() > now.getTime()
 }
