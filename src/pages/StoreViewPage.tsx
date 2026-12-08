@@ -31,6 +31,34 @@ type StoreViewPageProps = {
   isTenantSite?: boolean
 }
 
+type GuestInquiryState = {
+  listingId?: number
+  message: string
+  contact?: string
+  inquiryCard?: GuestStoreInquiryCard
+}
+
+function getInitialCartItems(storeUserId: string): StoreCartItem[] {
+  try {
+    const storageKey = `marketspace_cart_${storeUserId}`
+    const savedCart = localStorage.getItem(storageKey)
+
+    if (!savedCart) {
+      return []
+    }
+
+    const parsedCart = JSON.parse(savedCart) as StoreCartItem[]
+    const cartWithoutServices = parsedCart.filter((cartItem) => {
+      return cartItem.listing?.listing_type !== 'service'
+    })
+
+    return cartWithoutServices
+  } catch {
+    // An unavailable or invalid saved cart should not stop the store page.
+    return []
+  }
+}
+
 export function StoreViewPage({
   shop,
   listings,
@@ -52,57 +80,105 @@ export function StoreViewPage({
 }: StoreViewPageProps) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+
   const listingQueryId = searchParams.get('listing')
-  const templateId = shop.templateId === 'storefront-landing' ? 'storefront-landing' : 'boutique-grid'
+  const isLandingTemplate = shop.templateId === 'storefront-landing'
+  const templateId = isLandingTemplate ? 'storefront-landing' : 'boutique-grid'
+
   const isOwner = currentUserId === shop.userId
   const isFollowing = followingIds.includes(shop.userId)
   const isNotified = notifyStoreIds.includes(shop.userId)
+
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [isInfoOpen, setIsInfoOpen] = useState(false)
   const [isGuestMessagingOpen, setIsGuestMessagingOpen] = useState(false)
-  const [guestMessagingView, setGuestMessagingView] = useState<'inbox' | 'compose'>('compose')
-  const [guestInquiry, setGuestInquiry] = useState<{
-    listingId?: number
-    message: string
-    contact?: string
-    inquiryCard?: GuestStoreInquiryCard
-  }>({
+  const [guestMessagingView, setGuestMessagingView] =
+    useState<'inbox' | 'compose'>('compose')
+
+  const [guestInquiry, setGuestInquiry] = useState<GuestInquiryState>({
     message: `Hello, I have a question about ${shop.shopName}.`,
   })
+
   const [cartItems, setCartItems] = useState<StoreCartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(`marketspace_cart_${shop.userId}`)
-      const items = saved ? JSON.parse(saved) as StoreCartItem[] : []
-      return items.filter(item => item.listing?.listing_type !== 'service')
-    } catch {
-      return []
-    }
+    return getInitialCartItems(shop.userId)
   })
 
-  const storeListings = useMemo(() => listings.filter(listing => {
-    if (listing.user_id !== shop.userId) return false
-    if (isOwner) return true
-    return !isListingExpired(listing, globalRenewalFrequency, globalRenewalDay)
-      && (!listing.status || ['active', 'available'].includes(listing.status.toLowerCase()))
-  }), [globalRenewalDay, globalRenewalFrequency, isOwner, listings, shop.userId])
+  const storeListings = useMemo(() => {
+    const matchingStoreListings = listings.filter((listing) => {
+      if (listing.user_id !== shop.userId) {
+        return false
+      }
+
+      if (isOwner) {
+        return true
+      }
+
+      const listingHasExpired = isListingExpired(
+        listing,
+        globalRenewalFrequency,
+        globalRenewalDay,
+      )
+
+      if (listingHasExpired) {
+        return false
+      }
+
+      if (listing.status) {
+        const listingStatus = listing.status.toLowerCase()
+        const listingIsAvailable =
+          listingStatus === 'active' || listingStatus === 'available'
+
+        if (!listingIsAvailable) {
+          return false
+        }
+      }
+
+      return true
+    })
+
+    return matchingStoreListings
+  }, [
+    globalRenewalDay,
+    globalRenewalFrequency,
+    isOwner,
+    listings,
+    shop.userId,
+  ])
 
   const activeListing = useMemo(() => {
-    if (!listingQueryId) return null
-    return storeListings.find(listing => String(listing.id) === listingQueryId) || null
+    if (!listingQueryId) {
+      return null
+    }
+
+    const matchingListing = storeListings.find((listing) => {
+      return String(listing.id) === listingQueryId
+    })
+
+    return matchingListing || null
   }, [listingQueryId, storeListings])
 
   useEffect(() => {
-    if (listingQueryId) window.scrollTo({ top: 0 })
+    if (listingQueryId) {
+      window.scrollTo({ top: 0 })
+    }
   }, [listingQueryId])
 
-  const cartCount = useMemo(
-    () => cartItems.reduce((total, item) => total + item.quantity, 0),
-    [cartItems],
-  )
+  const cartCount = useMemo(() => {
+    let totalItems = 0
+
+    for (const cartItem of cartItems) {
+      totalItems += cartItem.quantity
+    }
+
+    return totalItems
+  }, [cartItems])
 
   useEffect(() => {
     try {
-      localStorage.setItem(`marketspace_cart_${shop.userId}`, JSON.stringify(cartItems))
+      const storageKey = `marketspace_cart_${shop.userId}`
+      const cartAsJson = JSON.stringify(cartItems)
+
+      localStorage.setItem(storageKey, cartAsJson)
     } catch {
       // Cart persistence is optional when browser storage is unavailable.
     }
@@ -116,49 +192,95 @@ export function StoreViewPage({
     })
   }, [currentUserId, shop.userId])
 
-  const openStoreListing = (listing: Listing) => {
+  function openStoreListing(listing: Listing) {
     setIsCartOpen(false)
     setIsInfoOpen(false)
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.set('listing', String(listing.id))
-    setSearchParams(nextParams)
+
+    const nextSearchParams = new URLSearchParams(searchParams)
+    nextSearchParams.set('listing', String(listing.id))
+
+    setSearchParams(nextSearchParams)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const backToStore = () => {
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.delete('listing')
-    setSearchParams(nextParams)
+  function backToStore() {
+    const nextSearchParams = new URLSearchParams(searchParams)
+    nextSearchParams.delete('listing')
+    setSearchParams(nextSearchParams)
   }
 
-  const addToCart = (listing: Listing, quantity: number) => {
-    if (listing.listing_type === 'service') return
-    setCartItems(items => {
-      const existing = items.find(item => item.listing.id === listing.id)
-      if (existing) {
-        return items.map(item => item.listing.id === listing.id
-          ? { ...item, quantity: item.quantity + quantity }
-          : item)
+  function addToCart(listing: Listing, quantity: number) {
+    if (listing.listing_type === 'service') {
+      return
+    }
+
+    setCartItems((currentCartItems) => {
+      const existingCartItem = currentCartItems.find((cartItem) => {
+        return cartItem.listing.id === listing.id
+      })
+
+      if (existingCartItem) {
+        return currentCartItems.map((cartItem) => {
+          if (cartItem.listing.id === listing.id) {
+            return {
+              ...cartItem,
+              quantity: cartItem.quantity + quantity,
+            }
+          }
+
+          return cartItem
+        })
       }
-      return [...items, { listing, quantity }]
+
+      const newCartItem: StoreCartItem = {
+        listing,
+        quantity,
+      }
+
+      return [...currentCartItems, newCartItem]
     })
+
     setIsCartOpen(true)
   }
 
-  const updateCartQuantity = (listingId: number, quantity: number) => {
+  function updateCartQuantity(listingId: number, quantity: number) {
     if (quantity <= 0) {
-      setCartItems(items => items.filter(item => item.listing.id !== listingId))
+      setCartItems((currentCartItems) => {
+        return currentCartItems.filter((cartItem) => {
+          return cartItem.listing.id !== listingId
+        })
+      })
+
       return
     }
-    setCartItems(items => items.map(item => item.listing.id === listingId ? { ...item, quantity } : item))
+
+    setCartItems((currentCartItems) => {
+      return currentCartItems.map((cartItem) => {
+        if (cartItem.listing.id === listingId) {
+          return {
+            ...cartItem,
+            quantity,
+          }
+        }
+
+        return cartItem
+      })
+    })
   }
 
-  const removeCartItem = (listingId: number) => {
-    setCartItems(items => items.filter(item => item.listing.id !== listingId))
+  function removeCartItem(listingId: number) {
+    setCartItems((currentCartItems) => {
+      return currentCartItems.filter((cartItem) => {
+        return cartItem.listing.id !== listingId
+      })
+    })
   }
 
-  const startStoreMessage = (message?: string) => {
-    if (isOwner) return
+  function startStoreMessage(message?: string) {
+    if (isOwner) {
+      return
+    }
+
     if (currentUserId) {
       onMessageSeller(message)
       return
@@ -168,49 +290,160 @@ export function StoreViewPage({
     let initialContact: string | undefined
     let initialMessage = message || `Hello, I have a question about ${shop.shopName}.`
     let inquiryCard: GuestStoreInquiryCard | undefined
-    if (message?.startsWith('[INQUIRY_CARD]')) {
+
+    const inquiryCardPrefix = '[INQUIRY_CARD]'
+    const messageContainsInquiryCard = message?.startsWith(inquiryCardPrefix)
+
+    if (messageContainsInquiryCard && message) {
       try {
-        const parsed: unknown = JSON.parse(message.slice('[INQUIRY_CARD]'.length))
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        const jsonContent = message.slice(inquiryCardPrefix.length)
+        const parsedContent: unknown = JSON.parse(jsonContent)
+
+        if (
+          !parsedContent ||
+          typeof parsedContent !== 'object' ||
+          Array.isArray(parsedContent)
+        ) {
           throw new Error('Invalid inquiry card')
         }
-        const inquiry = parsed as GuestStoreInquiryCard
-        inquiryCard = inquiry
-        listingId = Number.isSafeInteger(inquiry.listingId) ? inquiry.listingId : undefined
-        initialContact = inquiry.phone?.trim() || undefined
-        initialMessage = inquiry.message?.trim() || ''
+
+        const parsedInquiry = parsedContent as GuestStoreInquiryCard
+
+        inquiryCard = parsedInquiry
+
+        if (Number.isSafeInteger(parsedInquiry.listingId)) {
+          listingId = parsedInquiry.listingId
+        }
+
+        if (parsedInquiry.phone) {
+          const trimmedPhone = parsedInquiry.phone.trim()
+
+          if (trimmedPhone) {
+            initialContact = trimmedPhone
+          }
+        }
+
+        if (parsedInquiry.message) {
+          initialMessage = parsedInquiry.message.trim()
+        } else {
+          initialMessage = ''
+        }
       } catch {
         initialMessage = message
       }
     }
-    setGuestInquiry({ listingId, message: initialMessage, contact: initialContact, inquiryCard })
+
+    setGuestInquiry({
+      listingId,
+      message: initialMessage,
+      contact: initialContact,
+      inquiryCard,
+    })
+
     setGuestMessagingView('compose')
     setIsGuestMessagingOpen(true)
   }
 
-  const openGuestMessages = () => {
+  function openGuestMessages() {
     setGuestMessagingView('inbox')
     setIsGuestMessagingOpen(true)
+  }
+
+  function closeGuestMessaging() {
+    setIsGuestMessagingOpen(false)
+  }
+
+  function openStoreInbox() {
+    navigate('/profile/store-inbox')
+  }
+
+  function requireSignIn() {
+    navigate('/login')
+  }
+
+  function clearCart() {
+    setCartItems([])
+  }
+
+  function openCart() {
+    setIsCartOpen(true)
+  }
+
+  function closeCart() {
+    setIsCartOpen(false)
+  }
+
+  function openStoreInfo() {
+    setIsInfoOpen(true)
+  }
+
+  function closeStoreInfo() {
+    setIsInfoOpen(false)
+  }
+
+  function toggleFollowStore() {
+    onToggleFollowStore(shop.userId)
+  }
+
+  function toggleStoreNotifications() {
+    onToggleNotifyStore(shop.userId)
+  }
+
+  function messageSellerFromTemplate() {
+    startStoreMessage()
+  }
+
+  function renderStoreAccessToolbar() {
+    if (isOwner) {
+      return (
+        <div className="storefront-access-toolbar">
+          <button type="button" onClick={openStoreInbox}>
+            <span className="material-icons" aria-hidden="true">forum</span>
+            Guest inquiries
+          </button>
+        </div>
+      )
+    }
+
+    if (shop.storeId) {
+      return (
+        <div className="storefront-access-toolbar">
+          <button type="button" onClick={openGuestMessages}>
+            <span className="material-icons" aria-hidden="true">forum</span>
+            Messages
+          </button>
+        </div>
+      )
+    }
+
+    return <div className="storefront-access-toolbar" />
+  }
+
+  function renderGuestStoreMessaging() {
+    if (!shop.storeId) {
+      return null
+    }
+
+    return (
+      <GuestStoreMessaging
+        isOpen={isGuestMessagingOpen}
+        storeId={shop.storeId}
+        storeName={shop.shopName}
+        initialView={guestMessagingView}
+        listingId={guestInquiry.listingId}
+        initialMessage={guestInquiry.message}
+        initialContact={guestInquiry.contact}
+        initialInquiryCard={guestInquiry.inquiryCard}
+        onClose={closeGuestMessaging}
+      />
+    )
   }
 
   if (activeListing) {
     return (
       <>
-        <div className="storefront-access-toolbar">
-          {isOwner ? (
-            <button type="button" onClick={() => navigate('/profile/store-inbox')}>
-              <span className="material-icons" aria-hidden="true">forum</span> Guest inquiries
-            </button>
-          ) : (
-            <>
-              {shop.storeId && (
-                <button type="button" onClick={openGuestMessages}>
-                  <span className="material-icons" aria-hidden="true">forum</span> Messages
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        {renderStoreAccessToolbar()}
+
         <TemplateStoreListingView
           key={activeListing.id}
           templateId={templateId}
@@ -227,19 +460,8 @@ export function StoreViewPage({
           onEditListing={onEditListing}
           onRenewListing={onRenewListing}
         />
-        {shop.storeId && (
-          <GuestStoreMessaging
-            isOpen={isGuestMessagingOpen}
-            storeId={shop.storeId}
-            storeName={shop.shopName}
-            initialView={guestMessagingView}
-            listingId={guestInquiry.listingId}
-            initialMessage={guestInquiry.message}
-            initialContact={guestInquiry.contact}
-            initialInquiryCard={guestInquiry.inquiryCard}
-            onClose={() => setIsGuestMessagingOpen(false)}
-          />
-        )}
+
+        {renderGuestStoreMessaging()}
       </>
     )
   }
@@ -255,58 +477,36 @@ export function StoreViewPage({
     cartItems,
     onOpenListing: openStoreListing,
     onToggleSave,
-    onMessageSeller: () => startStoreMessage(),
-    onToggleFollow: () => onToggleFollowStore(shop.userId),
-    onToggleNotify: () => onToggleNotifyStore(shop.userId),
+    onMessageSeller: messageSellerFromTemplate,
+    onToggleFollow: toggleFollowStore,
+    onToggleNotify: toggleStoreNotifications,
     isFollowing,
     isNotified,
     onAddReview,
     onReplyToReview,
     onUpdateCartQuantity: updateCartQuantity,
     onRemoveCartItem: removeCartItem,
-    onClearCart: () => setCartItems([]),
-    onOpenCart: () => setIsCartOpen(true),
-    onCloseCart: () => setIsCartOpen(false),
-    onOpenInfo: () => setIsInfoOpen(true),
-    onCloseInfo: () => setIsInfoOpen(false),
+    onClearCart: clearCart,
+    onOpenCart: openCart,
+    onCloseCart: closeCart,
+    onOpenInfo: openStoreInfo,
+    onCloseInfo: closeStoreInfo,
     isCartOpen,
     isInfoOpen,
-    onRequireSignIn: () => navigate('/login'),
+    onRequireSignIn: requireSignIn,
   }
 
   return (
     <>
-      <div className="storefront-access-toolbar">
-        {isOwner ? (
-          <button type="button" onClick={() => navigate('/profile/store-inbox')}>
-            <span className="material-icons" aria-hidden="true">forum</span> Guest inquiries
-          </button>
-        ) : (
-          <>
-            {shop.storeId && (
-              <button type="button" onClick={openGuestMessages}>
-                <span className="material-icons" aria-hidden="true">forum</span> Messages
-              </button>
-            )}
-          </>
-        )}
-      </div>
-      {templateId === 'storefront-landing'
-        ? <StorefrontLandingTemplate {...templateProps} />
-        : <BoutiqueGridTemplate {...templateProps} />}
-      {shop.storeId && (
-        <GuestStoreMessaging
-          isOpen={isGuestMessagingOpen}
-          storeId={shop.storeId}
-          storeName={shop.shopName}
-          initialView={guestMessagingView}
-          listingId={guestInquiry.listingId}
-          initialMessage={guestInquiry.message}
-          initialContact={guestInquiry.contact}
-          initialInquiryCard={guestInquiry.inquiryCard}
-          onClose={() => setIsGuestMessagingOpen(false)}
-        />
+      {renderStoreAccessToolbar()}
+
+      {isLandingTemplate ? (
+        <StorefrontLandingTemplate {...templateProps} />
+      ) : (
+        <BoutiqueGridTemplate {...templateProps} />
       )}
+
+      {renderGuestStoreMessaging()}
     </>
   )
 }
