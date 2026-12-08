@@ -2,48 +2,142 @@ import type { Listing } from '../../types'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 
+type RenewalFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly'
+
+/**
+ * Chooses the renewal frequency for a listing.
+ * Listings can use the marketplace-wide setting or their own setting.
+ */
+function getListingRenewalFrequency(
+  listing: Listing,
+  globalFrequency: RenewalFrequency,
+): RenewalFrequency {
+  if (listing.use_global_renewal === false) {
+    if (listing.renewal_frequency) {
+      return listing.renewal_frequency
+    }
+
+    return 'weekly'
+  }
+
+  return globalFrequency
+}
+
+/** Converts a renewal frequency into the number of days in one renewal cycle. */
+function getRenewalCycleDays(frequency: RenewalFrequency): number {
+  if (frequency === 'daily') {
+    return 1
+  }
+
+  if (frequency === 'biweekly') {
+    return 14
+  }
+
+  if (frequency === 'monthly') {
+    return 30
+  }
+
+  return 7
+}
+
+/** Returns the length of a listing's renewal cycle in milliseconds. */
 export function getListingRenewalDurationMs(
   listing: Listing,
-  globalFrequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' = 'weekly',
+  globalFrequency: RenewalFrequency = 'weekly',
 ): number {
-  const frequency = listing.use_global_renewal === false
-    ? listing.renewal_frequency || 'weekly'
-    : globalFrequency
-  const cycleDays = frequency === 'daily' ? 1 : frequency === 'biweekly' ? 14 : frequency === 'monthly' ? 30 : 7
+  const frequency = getListingRenewalFrequency(listing, globalFrequency)
+  const cycleDays = getRenewalCycleDays(frequency)
+
   return cycleDays * DAY_MS
 }
 
+/** Returns how many milliseconds remain before the listing's renewal cycle ends. */
 export function getListingTimeRemainingMs(
   listing: Listing,
-  globalFrequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' = 'weekly',
+  globalFrequency: RenewalFrequency = 'weekly',
   now = Date.now(),
 ): number {
-  const renewedAt = new Date(listing.last_renewed_at || listing.created_at || now).getTime()
-  if (!Number.isFinite(renewedAt)) return 0
-  return getListingRenewalDurationMs(listing, globalFrequency) - (now - renewedAt)
+  let renewalDate = listing.last_renewed_at
+
+  if (!renewalDate) {
+    renewalDate = listing.created_at
+  }
+
+  if (!renewalDate) {
+    renewalDate = new Date(now).toISOString()
+  }
+
+  const renewedAt = new Date(renewalDate).getTime()
+
+  if (!Number.isFinite(renewedAt)) {
+    return 0
+  }
+
+  const renewalDuration = getListingRenewalDurationMs(listing, globalFrequency)
+  const elapsedTime = now - renewedAt
+
+  return renewalDuration - elapsedTime
 }
 
+/**
+ * Checks whether a listing has passed its renewal deadline.
+ * Weekly and fortnightly global renewals can also expire on the configured weekday.
+ */
 export function isListingExpired(
   listing: Listing,
-  globalFrequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' = 'weekly',
+  globalFrequency: RenewalFrequency = 'weekly',
   globalDay = 'Monday',
   now = Date.now(),
 ): boolean {
-  const renewedAt = new Date(listing.last_renewed_at || listing.created_at || now).getTime()
-  if (!Number.isFinite(renewedAt)) return false
+  let renewalDate = listing.last_renewed_at
 
-  const frequency = listing.use_global_renewal === false
-    ? listing.renewal_frequency || 'weekly'
-    : globalFrequency
-  const cycleDays = frequency === 'daily' ? 1 : frequency === 'biweekly' ? 14 : frequency === 'monthly' ? 30 : 7
-  const daysSinceRenewed = (now - renewedAt) / DAY_MS
-  if (daysSinceRenewed >= cycleDays) return true
+  if (!renewalDate) {
+    renewalDate = listing.created_at
+  }
 
-  if (listing.use_global_renewal !== false && (frequency === 'weekly' || frequency === 'biweekly')) {
-    const targetDay = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(globalDay)
-    const currentDay = new Date(now).getDay()
-    const renewedDay = new Date(renewedAt).getDay()
-    if (daysSinceRenewed >= 1 && currentDay === targetDay && renewedDay !== targetDay) return true
+  if (!renewalDate) {
+    renewalDate = new Date(now).toISOString()
+  }
+
+  const renewedAt = new Date(renewalDate).getTime()
+
+  if (!Number.isFinite(renewedAt)) {
+    return false
+  }
+
+  const frequency = getListingRenewalFrequency(listing, globalFrequency)
+  const cycleDays = getRenewalCycleDays(frequency)
+  const elapsedTime = now - renewedAt
+  const daysSinceRenewed = elapsedTime / DAY_MS
+
+  if (daysSinceRenewed >= cycleDays) {
+    return true
+  }
+
+  const usesGlobalRenewal = listing.use_global_renewal !== false
+  const isWeeklyRenewal = frequency === 'weekly'
+  const isBiweeklyRenewal = frequency === 'biweekly'
+
+  if (!usesGlobalRenewal || (!isWeeklyRenewal && !isBiweeklyRenewal)) {
+    return false
+  }
+
+  const weekdays = [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ]
+
+  const targetDay = weekdays.indexOf(globalDay)
+  const currentDay = new Date(now).getDay()
+  const renewedDay = new Date(renewedAt).getDay()
+
+  if (daysSinceRenewed >= 1 && currentDay === targetDay && renewedDay !== targetDay) {
+    return true
   }
 
   return false
