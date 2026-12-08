@@ -74,24 +74,43 @@ export function AuthPage({
     setLocalError('')
 
     if (mode === 'signup') {
-      const nameError = validatePersonName(authFirstName, 'First name') || validatePersonName(authLastName, 'Last name')
-      if (nameError) {
-        setLocalError(nameError)
+      // Check the first name before checking the last name.
+      const firstNameError = validatePersonName(authFirstName, 'First name')
+
+      if (firstNameError) {
+        setLocalError(firstNameError)
         return
       }
-      if (!isValidEmail(authEmail)) {
+
+      const lastNameError = validatePersonName(authLastName, 'Last name')
+
+      if (lastNameError) {
+        setLocalError(lastNameError)
+        return
+      }
+
+      // Check the email address before checking the password.
+      const emailIsValid = isValidEmail(authEmail)
+
+      if (!emailIsValid) {
         setLocalError('Enter a valid email address.')
         return
       }
+
       if (!passwordRules.isValid) {
         setLocalError('Please ensure your password satisfies all security rules below.')
         return
       }
+
       if (!passwordsMatch) {
         setLocalError('Passwords do not match. Please verify both fields.')
         return
       }
-      if (TURNSTILE_SITE_KEY && !captchaToken) {
+
+      // Only require a CAPTCHA token when the site key is configured.
+      const captchaIsRequired = TURNSTILE_SITE_KEY.length > 0
+
+      if (captchaIsRequired && !captchaToken) {
         setLocalError('Complete the CAPTCHA challenge before creating an account.')
         return
       }
@@ -99,21 +118,36 @@ export function AuthPage({
 
     try {
       await onSubmit(e, captchaToken)
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Authentication failed. Please verify your credentials.')
+    } catch (error) {
+      if (error instanceof Error) {
+        setLocalError(error.message)
+      } else {
+        setLocalError('Authentication failed. Please verify your credentials.')
+      }
     }
   }
 
   const handleSocialClick = (provider: string) => {
-    setSocialMessage(`${provider} sign-in will be linked to your MarketSpace account shortly.`)
-    setTimeout(() => setSocialMessage(''), 4000)
+    const message = `${provider} sign-in will be linked to your MarketSpace account shortly.`
+
+    setSocialMessage(message)
+
+    // Remove the temporary message after four seconds.
+    setTimeout(() => {
+      setSocialMessage('')
+    }, 4000)
   }
 
   const handleForgotSubmit = async (e: FormEvent) => {
     e.preventDefault()
     const email = forgotEmail.trim()
-    if (forgotBusy) return
-    if (!isValidEmail(email)) {
+    if (forgotBusy) {
+      return
+    }
+
+    const emailIsValid = isValidEmail(email)
+
+    if (!emailIsValid) {
       setForgotError('Enter a valid email address.')
       return
     }
@@ -124,12 +158,21 @@ export function AuthPage({
         redirectTo: `${window.location.origin}/reset-password`,
       })
       if (error) {
-        setForgotError(error.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'The reset email could not be sent. Please try again.')
+        if (error.status === 429) {
+          setForgotError('Too many requests. Please wait a few minutes and try again.')
+        } else {
+          setForgotError('The reset email could not be sent. Please try again.')
+        }
+
         return
       }
       setForgotSent(true)
     } catch (error) {
-      setForgotError(error instanceof Error ? error.message : 'The reset email could not be sent. Please try again.')
+      if (error instanceof Error) {
+        setForgotError(error.message)
+      } else {
+        setForgotError('The reset email could not be sent. Please try again.')
+      }
     } finally {
       setForgotBusy(false)
     }
@@ -141,8 +184,11 @@ export function AuthPage({
     setForgotError('')
     setForgotEmail('')
     if (forgotPasswordRequested) {
+      // Remove the query parameter so the modal does not reopen on refresh.
       const nextSearchParams = new URLSearchParams(searchParams)
+
       nextSearchParams.delete('forgotPassword')
+
       setSearchParams(nextSearchParams, { replace: true })
     }
   }
