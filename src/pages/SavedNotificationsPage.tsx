@@ -8,7 +8,13 @@ type SavedItemsPageProps = {
   onToggleSave: (listingId: number) => void
 }
 
-export function SavedItemsPage({ savedListings, onOpenListing, onToggleSave }: SavedItemsPageProps) {
+export function SavedItemsPage({
+  savedListings,
+  onOpenListing,
+  onToggleSave,
+}: SavedItemsPageProps) {
+  const hasSavedListings = savedListings.length > 0
+
   return (
     <section className="section-card">
       <div className="section-header">
@@ -17,10 +23,19 @@ export function SavedItemsPage({ savedListings, onOpenListing, onToggleSave }: S
           <h2>Your wishlist</h2>
         </div>
       </div>
-      {savedListings.length === 0 ? <p>No saved items yet. Tap save on a listing to keep it here.</p> : (
+
+      {!hasSavedListings ? (
+        <p>No saved items yet. Tap save on a listing to keep it here.</p>
+      ) : (
         <div className="listing-grid">
           {savedListings.map((listing) => (
-            <ListingView key={listing.id} listing={listing} saved onOpen={onOpenListing} onToggleSave={onToggleSave} />
+            <ListingView
+              key={listing.id}
+              listing={listing}
+              saved
+              onOpen={onOpenListing}
+              onToggleSave={onToggleSave}
+            />
           ))}
         </div>
       )}
@@ -36,9 +51,50 @@ type NotificationsPageProps = {
   onDelete: (notificationId: string | number) => void
 }
 
-export function NotificationsPage({ notifications, onMarkAllRead, onMarkRead, onTogglePin, onDelete }: NotificationsPageProps) {
-  const unreadCount = notifications.filter((item) => item.unread).length
-  const sortedNotifications = [...notifications].sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)))
+export function NotificationsPage({
+  notifications,
+  onMarkAllRead,
+  onMarkRead,
+  onTogglePin,
+  onDelete,
+}: NotificationsPageProps) {
+  const unreadNotifications = notifications.filter((item) => item.unread)
+  const unreadCount = unreadNotifications.length
+  const readCount = notifications.length - unreadCount
+
+  const sortedNotifications = [...notifications]
+
+  sortedNotifications.sort((firstNotification, secondNotification) => {
+    const firstIsPinned = Boolean(firstNotification.isPinned)
+    const secondIsPinned = Boolean(secondNotification.isPinned)
+
+    if (firstIsPinned && !secondIsPinned) {
+      return -1
+    }
+
+    if (!firstIsPinned && secondIsPinned) {
+      return 1
+    }
+
+    return 0
+  })
+
+  function handleMarkNotificationRead(notification: NotificationItem) {
+    const newUnreadValue = !notification.unread
+    onMarkRead(notification.id, newUnreadValue)
+  }
+
+  function handleToggleNotificationPin(notification: NotificationItem) {
+    onTogglePin(notification.id)
+  }
+
+  function handleDeleteNotification(notification: NotificationItem) {
+    if (notification.isPinned) {
+      return
+    }
+
+    onDelete(notification.id)
+  }
 
   return (
     <section className="section-card notifications-page">
@@ -48,65 +104,157 @@ export function NotificationsPage({ notifications, onMarkAllRead, onMarkRead, on
           <h2>Alerts and activity</h2>
           <p>{unreadCount} unread updates</p>
         </div>
-        <button className="ghost-btn notification-bulk-action" type="button" onClick={onMarkAllRead}>
-          <span className="material-icons" aria-hidden="true">done_all</span>
+
+        <button
+          className="ghost-btn notification-bulk-action"
+          type="button"
+          onClick={onMarkAllRead}
+        >
+          <span className="material-icons" aria-hidden="true">
+            done_all
+          </span>
           <span>Mark all read</span>
         </button>
       </div>
+
       <div className="notification-summary">
-        <div><strong>{notifications.length}</strong><span>Total</span></div>
-        <div><strong>{unreadCount}</strong><span>Unread</span></div>
-        <div><strong>{notifications.length - unreadCount}</strong><span>Read</span></div>
+        <div>
+          <strong>{notifications.length}</strong>
+          <span>Total</span>
+        </div>
+        <div>
+          <strong>{unreadCount}</strong>
+          <span>Unread</span>
+        </div>
+        <div>
+          <strong>{readCount}</strong>
+          <span>Read</span>
+        </div>
       </div>
+
       <div className="stack-list notification-list">
         {sortedNotifications.length === 0 ? (
-          <p className="notifications-empty-state">No notifications to display.</p>
-        ) : sortedNotifications.map((item) => (
-          <article key={item.id} className={`stack-item notification-item ${item.unread ? 'unread' : ''}`}>
-            <div className="notification-content">
-              <div className="notification-title-line">
-                <strong>{item.title}</strong>
-                {item.isPinned && <span className="material-icons notification-pinned-icon" aria-label="Pinned">push_pin</span>}
-                {item.unread && <span className="badge">New</span>}
-              </div>
-              <p>{item.body}</p>
-              {item.link_url && <a className="notification-link" href={item.link_url}>Open related page</a>}
-            </div>
-            <div className="notification-controls">
-              <time>{item.time}</time>
-              <div className="notification-action-buttons">
-                <button
-                  className="notification-action-btn"
-                  type="button"
-                  aria-label={item.unread ? 'Mark notification as read' : 'Mark notification as unread'}
-                  title={item.unread ? 'Mark as read' : 'Mark as unread'}
-                  onClick={() => onMarkRead(item.id, !item.unread)}
-                >
-                  <span className="material-icons" aria-hidden="true">{item.unread ? 'mark_email_read' : 'mark_email_unread'}</span>
-                </button>
-                <button
-                  className="notification-action-btn"
-                  type="button"
-                  aria-label={item.isPinned ? 'Unpin notification' : 'Pin notification'}
-                  title={item.isPinned ? 'Unpin notification' : 'Pin notification'}
-                  onClick={() => onTogglePin(item.id)}
-                >
-                  <span className="material-icons" aria-hidden="true">{item.isPinned ? 'push_pin' : 'pin_invoke'}</span>
-                </button>
-                <button
-                  className="notification-action-btn delete-notification-btn"
-                  type="button"
-                  aria-label={item.isPinned ? 'Unpin this notification before deleting' : 'Delete notification'}
-                  title={item.isPinned ? 'Unpin before deleting' : 'Delete notification'}
-                  disabled={Boolean(item.isPinned)}
-                  onClick={() => onDelete(item.id)}
-                >
-                  <span className="material-icons" aria-hidden="true">delete_outline</span>
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
+          <p className="notifications-empty-state">
+            No notifications to display.
+          </p>
+        ) : (
+          sortedNotifications.map((notification) => {
+            const notificationIsUnread = notification.unread
+            const notificationIsPinned = Boolean(notification.isPinned)
+
+            let articleClassName = 'stack-item notification-item'
+
+            if (notificationIsUnread) {
+              articleClassName += ' unread'
+            }
+
+            let readButtonLabel = 'Mark notification as unread'
+            let readButtonTitle = 'Mark as unread'
+            let readButtonIcon = 'mark_email_unread'
+
+            if (notificationIsUnread) {
+              readButtonLabel = 'Mark notification as read'
+              readButtonTitle = 'Mark as read'
+              readButtonIcon = 'mark_email_read'
+            }
+
+            let pinButtonLabel = 'Pin notification'
+            let pinButtonIcon = 'pin_invoke'
+
+            if (notificationIsPinned) {
+              pinButtonLabel = 'Unpin notification'
+              pinButtonIcon = 'push_pin'
+            }
+
+            let deleteButtonLabel = 'Delete notification'
+            let deleteButtonTitle = 'Delete notification'
+
+            if (notificationIsPinned) {
+              deleteButtonLabel = 'Unpin this notification before deleting'
+              deleteButtonTitle = 'Unpin before deleting'
+            }
+
+            return (
+              <article
+                key={notification.id}
+                className={articleClassName}
+              >
+                <div className="notification-content">
+                  <div className="notification-title-line">
+                    <strong>{notification.title}</strong>
+
+                    {notificationIsPinned && (
+                      <span
+                        className="material-icons notification-pinned-icon"
+                        aria-label="Pinned"
+                      >
+                        push_pin
+                      </span>
+                    )}
+
+                    {notificationIsUnread && (
+                      <span className="badge">New</span>
+                    )}
+                  </div>
+
+                  <p>{notification.body}</p>
+
+                  {notification.link_url && (
+                    <a
+                      className="notification-link"
+                      href={notification.link_url}
+                    >
+                      Open related page
+                    </a>
+                  )}
+                </div>
+
+                <div className="notification-controls">
+                  <time>{notification.time}</time>
+
+                  <div className="notification-action-buttons">
+                    <button
+                      className="notification-action-btn"
+                      type="button"
+                      aria-label={readButtonLabel}
+                      title={readButtonTitle}
+                      onClick={() => handleMarkNotificationRead(notification)}
+                    >
+                      <span className="material-icons" aria-hidden="true">
+                        {readButtonIcon}
+                      </span>
+                    </button>
+
+                    <button
+                      className="notification-action-btn"
+                      type="button"
+                      aria-label={pinButtonLabel}
+                      title={pinButtonLabel}
+                      onClick={() => handleToggleNotificationPin(notification)}
+                    >
+                      <span className="material-icons" aria-hidden="true">
+                        {pinButtonIcon}
+                      </span>
+                    </button>
+
+                    <button
+                      className="notification-action-btn delete-notification-btn"
+                      type="button"
+                      aria-label={deleteButtonLabel}
+                      title={deleteButtonTitle}
+                      disabled={notificationIsPinned}
+                      onClick={() => handleDeleteNotification(notification)}
+                    >
+                      <span className="material-icons" aria-hidden="true">
+                        delete_outline
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            )
+          })
+        )}
       </div>
     </section>
   )
