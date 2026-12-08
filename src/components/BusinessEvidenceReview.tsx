@@ -143,7 +143,6 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
       setDocumentReason('')
       setOriginalsSeen(false)
       setShopShown(false)
-      setCodeMatched(false)
       setVideoNotes('')
       setPhoned(false)
       setEndorsementNotes('')
