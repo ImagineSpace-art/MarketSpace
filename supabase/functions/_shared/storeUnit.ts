@@ -1,10 +1,19 @@
 export const PILOT_MALL = 'Iringa Mall'
 
-/** Alphanumeric shop or unit identifier, for example A12, G-07 or Shop 14B (1 to 20 characters). */
+/**
+ * Checks a shop or unit number, for example A12, G-07 or Shop 14B.
+ * It must be 1 to 20 characters, start with a letter or digit, and then use only
+ * letters, digits, spaces, slashes, dots and hyphens.
+ */
 export function isValidUnitNumber(value: string) {
-  return /^[A-Za-z0-9][A-Za-z0-9 /.-]{0,19}$/.test(value.trim())
+  const unit = value.trim()
+  return /^[A-Za-z0-9][A-Za-z0-9 /.-]{0,19}$/.test(unit)
 }
 
+/** Builds the stored address, for example "SHOP 14B, Iringa Mall". */
 export function formatStoreAddress(unit: string) {
-  return `${unit.trim().replace(/\s+/g, ' ').toUpperCase()}, ${PILOT_MALL}`
+  let cleaned = unit.trim()
+  cleaned = cleaned.replace(/\s+/g, ' ') // turn any run of spaces into one space
+  cleaned = cleaned.toUpperCase()
+  return cleaned + ', ' + PILOT_MALL
 }

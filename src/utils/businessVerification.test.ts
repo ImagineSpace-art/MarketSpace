@@ -70,6 +70,8 @@ describe('application business evidence validation', () => {
     endorserRole: 'Property manager',
     endorserPhone: '+260977123456',
     letterPath: `${USER}/business/endorsement/letter.jpg`,
+    videoPlatform: 'whatsapp',
+    videoContact: '+260977123456',
   }
 
   it('accepts a complete application evidence payload', () => {
@@ -80,6 +82,13 @@ describe('application business evidence validation', () => {
     expect(validateBusinessApplicationEvidence({ ...validEvidence, filePath: '' }, USER)).toContain('business document photo')
     expect(validateBusinessApplicationEvidence({ ...validEvidence, letterPath: '' }, USER)).toContain('endorsement letter photo')
     expect(validateBusinessApplicationEvidence({ ...validEvidence, endorserPhone: '12345' }, USER)).toContain('phone number')
+  })
+
+  it('requires a video call platform with a matching contact', () => {
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, videoPlatform: '' }, USER)).toContain('WhatsApp or Google Meet')
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, videoContact: '0977123456' }, USER)).toContain('WhatsApp number')
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, videoPlatform: 'google_meet', videoContact: 'seller@example.com' }, USER)).toBe('')
+    expect(validateBusinessApplicationEvidence({ ...validEvidence, videoPlatform: 'google_meet', videoContact: '+260977123456' }, USER)).toContain('email address')
   })
 })
 
