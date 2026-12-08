@@ -17,6 +17,9 @@ export interface PasswordValidationResult {
   hasSymbol: boolean
 }
 
+/**
+ * Checks each password requirement separately and returns the result.
+ */
 export function validatePassword(password: string): PasswordValidationResult {
   const hasMinLength = password.length >= 8
   const hasUpper = /[A-Z]/.test(password)
@@ -24,28 +27,71 @@ export function validatePassword(password: string): PasswordValidationResult {
   const hasDigit = /[0-9]/.test(password)
   const hasSymbol = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
 
-  const isValid = hasMinLength && hasUpper && hasLower && hasDigit && hasSymbol
+  let isValid = true
+
+  if (!hasMinLength) {
+    isValid = false
+  }
+
+  if (!hasUpper) {
+    isValid = false
+  }
+
+  if (!hasLower) {
+    isValid = false
+  }
+
+  if (!hasDigit) {
+    isValid = false
+  }
+
+  if (!hasSymbol) {
+    isValid = false
+  }
 
   return {
-    isValid,
-    hasMinLength,
-    hasUpper,
-    hasLower,
-    hasDigit,
-    hasSymbol,
+    isValid: isValid,
+    hasMinLength: hasMinLength,
+    hasUpper: hasUpper,
+    hasLower: hasLower,
+    hasDigit: hasDigit,
+    hasSymbol: hasSymbol,
   }
 }
 
+/**
+ * Returns the first password-change error, or null when the details are valid.
+ */
 export function getPasswordChangeValidationError(
   currentPassword: string,
   newPassword: string,
   confirmation: string,
 ): string | null {
-  if (!currentPassword) return 'Enter your current password.'
-  if (!newPassword) return 'Enter a new password.'
-  if (!confirmation) return 'Confirm your new password.'
-  if (newPassword !== confirmation) return 'The new passwords do not match.'
-  if (newPassword === currentPassword) return 'Your new password must be different from your current password.'
-  if (!validatePassword(newPassword).isValid) return 'Choose a new password that meets all password requirements.'
+  if (!currentPassword) {
+    return 'Enter your current password.'
+  }
+
+  if (!newPassword) {
+    return 'Enter a new password.'
+  }
+
+  if (!confirmation) {
+    return 'Confirm your new password.'
+  }
+
+  if (newPassword !== confirmation) {
+    return 'The new passwords do not match.'
+  }
+
+  if (newPassword === currentPassword) {
+    return 'Your new password must be different from your current password.'
+  }
+
+  const passwordResult = validatePassword(newPassword)
+
+  if (!passwordResult.isValid) {
+    return 'Choose a new password that meets all password requirements.'
+  }
+
   return null
 }
