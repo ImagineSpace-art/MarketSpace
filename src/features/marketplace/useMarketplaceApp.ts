@@ -1095,40 +1095,75 @@ export function useMarketplaceApp(): MarketplaceAppModel {
 
   const handleLogin = async () => {
     setMessage('')
+
     const email = authEmail.trim()
-    if (!isValidEmail(email)) {
+    const emailIsValid = isValidEmail(email)
+
+    if (!emailIsValid) {
       setMessage('Enter the email address used to create your account.')
       return
     }
+
     if (!authPassword) {
       setMessage('Enter your password.')
       return
     }
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password: authPassword })
+
+    // Ask Supabase to verify the email and password.
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password: authPassword,
+    })
+
     if (error) {
       setMessage(error.message)
       return
     }
+
+    // Regular marketplace accounts must not use the moderator portal.
     try {
-      if (await isModeratorAccount()) {
-        const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+      const accountIsModerator = await isModeratorAccount()
+
+      if (accountIsModerator) {
+        const { error: signOutError } = await supabase.auth.signOut({
+          scope: 'local',
+        })
+
         setSession(null)
         setAuthEmail('')
         setAuthPassword('')
-        setMessage(signOutError
-          ? `Moderator account detected, but regular sign-out failed: ${signOutError.message}`
-          : 'Moderator account detected. Sign in through the admin portal.')
+
+        if (signOutError) {
+          setMessage(
+            `Moderator account detected, but regular sign-out failed: ${signOutError.message}`,
+          )
+        } else {
+          setMessage('Moderator account detected. Sign in through the admin portal.')
+        }
+
         navigate('/admin/login', { replace: true })
         return
       }
     } catch (roleError) {
-      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+      // If the account role cannot be checked, do not keep the user signed in.
+      const { error: signOutError } = await supabase.auth.signOut({
+        scope: 'local',
+      })
+
       setSession(null)
       setAuthEmail('')
       setAuthPassword('')
-      setMessage(signOutError
-        ? `Account access could not be verified and sign-out failed: ${signOutError.message}`
-        : roleError instanceof Error ? roleError.message : 'Account access could not be verified.')
+
+      if (signOutError) {
+        setMessage(
+          `Account access could not be verified and sign-out failed: ${signOutError.message}`,
+        )
+      } else if (roleError instanceof Error) {
+        setMessage(roleError.message)
+      } else {
+        setMessage('Account access could not be verified.')
+      }
+
       return
     }
 
@@ -1142,24 +1177,52 @@ export function useMarketplaceApp(): MarketplaceAppModel {
 
   const handleSignup = async (captchaToken?: string) => {
     setMessage('')
+
     const email = authEmail.trim()
     const firstName = authFirstName.trim()
     const lastName = authLastName.trim()
-    const nameError = validatePersonName(firstName, 'First name') || validatePersonName(lastName, 'Last name')
-    if (nameError) {
-      setMessage(nameError)
+
+    // Validate each name separately so the source of an error is clear.
+    const firstNameError = validatePersonName(firstName, 'First name')
+
+    if (firstNameError) {
+      setMessage(firstNameError)
       return
     }
-    if (!isValidEmail(email) || !authPassword) {
+
+    const lastNameError = validatePersonName(lastName, 'Last name')
+
+    if (lastNameError) {
+      setMessage(lastNameError)
+      return
+    }
+
+    const emailIsValid = isValidEmail(email)
+
+    if (!emailIsValid) {
       setMessage('Please enter a valid email and password.')
       return
     }
+
+    if (!authPassword) {
+      setMessage('Please enter a valid email and password.')
+      return
+    }
+
     const username = `${firstName} ${lastName}`
 
+    // Create the account through Supabase Authentication.
     const { data, error } = await supabase.auth.signUp({
       email,
       password: authPassword,
-      options: { data: { username, first_name: firstName, last_name: lastName }, captchaToken },
+      options: {
+        data: {
+          username,
+          first_name: firstName,
+          last_name: lastName,
+        },
+        captchaToken,
+      },
     })
 
     if (error) {
@@ -1167,6 +1230,7 @@ export function useMarketplaceApp(): MarketplaceAppModel {
       return
     }
 
+    // Create the matching profile when Supabase returns a user.
     if (data.user) {
       await supabase.from('profiles').upsert({
         user_id: data.user.id,
@@ -1175,22 +1239,30 @@ export function useMarketplaceApp(): MarketplaceAppModel {
       })
     }
 
+    // When email confirmation is enabled, Supabase may not return a session.
     if (!data.session) {
-      setMessage('Registration successful! A confirmation email has been sent. Please confirm your email before logging in.')
+      setMessage(
+        'Registration successful! A confirmation email has been sent. Please confirm your email before logging in.',
+      )
+
       setAuthEmail('')
       setAuthPassword('')
       setAuthFirstName('')
       setAuthLastName('')
+
       navigate('/login')
       return
     }
 
+    // If a session is returned, sign the new user into the marketplace.
     setSession(data.session)
     setMessage('Account created successfully')
+
     setAuthEmail('')
     setAuthPassword('')
     setAuthFirstName('')
     setAuthLastName('')
+
     navigate('/')
   }
 
