@@ -114,6 +114,14 @@ export function BoutiqueGridTemplate({
   const filters = { query, departmentId: selectedDepartment, condition, minPrice, maxPrice, sort: sortOrder }
   const allCatalogListings = filterStoreListings(listings, filters)
   const conditions = getStoreListingConditions(listings)
+
+  // Listings of this store that have an active boost for this viewer.
+  const promotedListings: Listing[] = []
+  for (const listing of listings) {
+    if (listing.promoted) {
+      promotedListings.push(listing)
+    }
+  }
   const filtersActive = hasActiveStoreListingFilters(filters)
   const clearFilters = () => {
     setQuery(''); setSelectedDepartment('all'); setCondition('all'); setMinPrice(''); setMaxPrice(''); setCatalogPage(1)
@@ -205,6 +213,22 @@ export function BoutiqueGridTemplate({
         </section>
 
         <section id="boutique-products" className="boutique-products-section">
+          {promotedListings.length > 0 && (
+            <div className="boutique-promoted-section" style={{ marginBottom: '28px' }}>
+              <h2 style={{ margin: '0 0 12px', fontSize: '1.3rem', fontWeight: 900 }}>Promoted</h2>
+              <div className="boutique-catalog-grid">
+                {promotedListings.slice(0, 4).map(listing => (
+                  <ListingCard
+                    key={`promoted-${listing.id}`}
+                    listing={listing}
+                    saved={savedIds.includes(String(listing.id))}
+                    onOpen={onOpenListing || (() => {})}
+                    onToggleSave={preview ? undefined : onToggleSave}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           <form className="boutique-search" role="search" onSubmit={event => { event.preventDefault(); scrollTo('boutique-products') }}>
             <span className="material-icons" aria-hidden="true">search</span>
             <input

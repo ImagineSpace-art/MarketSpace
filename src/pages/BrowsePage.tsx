@@ -300,6 +300,17 @@ export function BrowsePage({
     [filteredCatalog]
   )
 
+  // Listings that have an active boost for this viewer (shown first in their own section).
+  const promotedListings = useMemo(() => {
+    const promoted: Listing[] = []
+    for (const listing of filteredCatalog) {
+      if (listing.promoted) {
+        promoted.push(listing)
+      }
+    }
+    return promoted
+  }, [filteredCatalog])
+
   const storeListings = useMemo(
     () => filteredCatalog.filter(listing => Boolean(listing.user_id && allBusinesses[listing.user_id]?.shopName)),
     [allBusinesses, filteredCatalog]
@@ -521,6 +532,27 @@ export function BrowsePage({
           </div>
         </div>
       </section>
+
+      {promotedListings.length > 0 && (
+        <section id="browse-promoted-listings" className="browse-promoted-section" style={{ maxWidth: '1280px', margin: '12px auto 40px', padding: '0 24px' }}>
+          <div style={{ marginBottom: '18px' }}>
+            <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900, color: '#0f172a' }}>Promoted</h2>
+            <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: '0.88rem' }}>Listings that sellers have boosted for more visibility.</p>
+          </div>
+          <div className="marketplace-listing-grid">
+            {promotedListings.slice(0, 5).map((listing) => (
+              <ListingView
+                key={listing.id}
+                listing={listing}
+                saved={savedIds.includes(String(listing.id))}
+                onOpen={onOpenListing}
+                onToggleSave={onToggleSave}
+                allBusinesses={allBusinesses}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {storeListings.length > 0 && (
         <section id="browse-store-listings" className="browse-store-listings-section" style={{ maxWidth: '1280px', margin: '12px auto 40px', padding: '0 24px' }}>

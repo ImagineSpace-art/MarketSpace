@@ -72,6 +72,14 @@ export function StorefrontLandingTemplate({
   const filtersActive = hasActiveStoreListingFilters(filters)
   const searchResults = filtersActive ? filterStoreListings(listings, filters) : []
   const conditions = getStoreListingConditions(listings)
+
+  // Listings of this store that have an active boost for this viewer.
+  const promotedListings: Listing[] = []
+  for (const listing of listings) {
+    if (listing.promoted) {
+      promotedListings.push(listing)
+    }
+  }
   const clearSearch = () => { setQuery(''); setDepartmentId('all'); setCondition('all'); setMinPrice(''); setMaxPrice(''); setSort('default'); setSearchOpen(false) }
   const isOwner = Boolean(currentUserId) && currentUserId === shop.userId
   const care = shop.customerCare || {}
@@ -156,6 +164,23 @@ export function StorefrontLandingTemplate({
           <div><span className="landing-benefit-icon" aria-hidden="true">✓</span><strong>{shop.businessVerified ? 'Business verified' : shop.verifiedId ? 'Identity verified' : 'Local seller'}</strong><small>{shop.businessVerified ? 'Documents and video check completed' : 'Based at ' + PILOT_MALL}</small></div>
           <div><span className="landing-benefit-icon" aria-hidden="true">↻</span><strong>Store policies</strong><small>Delivery and returns are set by this store</small></div>
         </section>
+
+        {promotedListings.length > 0 && (
+          <section className="landing-products" id="landing-promoted">
+            <div className="landing-section-heading"><p>Boosted by the seller</p><h2>Promoted</h2></div>
+            <div className="landing-product-row">
+              {promotedListings.slice(0, 4).map(listing => (
+                <ListingCard
+                  key={`promoted-${listing.id}`}
+                  listing={listing}
+                  saved={savedIds.includes(String(listing.id))}
+                  onOpen={onOpenListing || (() => {})}
+                  onToggleSave={preview ? undefined : onToggleSave}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="landing-products" id="landing-products">
           <div className="landing-section-heading"><p>Curated for you</p><h2>Latest arrivals</h2></div>
