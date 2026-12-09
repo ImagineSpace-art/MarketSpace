@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import { MessageContent } from '../../pages/MessagesPage'
 import {
@@ -179,7 +179,7 @@ function GuestStoreMessagingDialog({
     saveResumeCode(normalizedCode, data)
   }
 
-  const startConversation = async (event: FormEvent<HTMLFormElement>) => {
+  const startConversation = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!name.trim() || !contact.trim() || !draft.trim()) {
       setError('Enter your name, a contact method, and a message.')
@@ -220,7 +220,7 @@ function GuestStoreMessagingDialog({
     await loadConversation(code)
   }
 
-  const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
+  const sendMessage = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const credentials = parseGuestResumeCode(activeCode)
     if (!credentials || !draft.trim()) return

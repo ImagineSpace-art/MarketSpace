@@ -98,7 +98,7 @@ export function DiscoveryPage({
     },
   ]
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = (e: React.SubmitEvent) => {
     e.preventDefault()
     if (!isValidEmail(emailInput)) return
     setSubscribed(true)

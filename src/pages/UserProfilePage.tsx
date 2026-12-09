@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type SubmitEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { Listing } from '../components/Listing'
 import { uploadImageToSupabase } from '../features/marketplace/ImageUploader'
@@ -122,7 +122,7 @@ export function UserProfilePage({
     return !listing.status || ['active', 'available'].includes(listing.status.toLowerCase())
   }), [isOwner, listings, userId])
 
-  const saveUsername = async (event: FormEvent<HTMLFormElement>) => {
+  const saveUsername = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const trimmed = username.trim()
     if (trimmed.length < 2) {

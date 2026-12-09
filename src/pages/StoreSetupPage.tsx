@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ChangeEvent } from 'react'
+import { useState, type SubmitEvent, type ChangeEvent } from 'react'
 import type { BusinessProfile } from '../types'
 import { uploadImageToSupabase } from '../features/marketplace/ImageUploader'
 import { supabase } from '../lib/supabaseClient'
@@ -56,7 +56,7 @@ export function StoreSetupPage({ userId, businessProfile, onSave, onCancel }: St
         }
     }
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         setFormError('')
         if (supportPhone.trim() && !isValidPhone(supportPhone)) {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { getFunctionErrorMessage } from '../utils/functionError'
 import { STORE_REPORT_REASONS } from '../../supabase/functions/_shared/storeReportValidation'
@@ -32,7 +32,7 @@ export function StoreReportControl({ storeId }: Props) {
     setIsOpen(true)
   }
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrorMessage('')
     setIsSubmitting(true)

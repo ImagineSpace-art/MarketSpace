@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { getFunctionErrorMessage } from '../utils/functionError'
 import { randomId } from '../utils/randomId'
@@ -60,7 +60,7 @@ export function SellerVerificationSubmission({ onSubmitted }: Props) {
     }
   }, [statusReloadKey])
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!idImage || !selfie || !consentAccepted) return
     if (!isValidZambianNrc(idNumber)) {

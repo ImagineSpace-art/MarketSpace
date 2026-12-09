@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import { adminSupabase } from '../lib/adminSupabaseClient'
 import { getFunctionErrorMessage } from '../utils/functionError'
 import { cleanText, LIMITS } from '../utils/inputValidation'
@@ -122,7 +122,7 @@ export function AdminUsersPage() {
     }
   }, [loadUsers, reloadIndex])
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+  const submitSearch = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const normalized = cleanText(searchInput)
     if (normalized.length > LIMITS.search) {

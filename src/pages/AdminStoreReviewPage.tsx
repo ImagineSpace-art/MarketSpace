@@ -582,7 +582,7 @@ export function AdminStoreReviewPage() {
       : [...current, recipient])
   }
 
-  const sendNotification = async (event: React.FormEvent<HTMLFormElement>) => {
+  const sendNotification = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
     setNotice('')

@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, useEffect, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Listing, Profile, BusinessProfile, BusinessAd } from '../types'
 import { SavedItemsPage, NotificationsPage } from './SavedNotificationsPage'
@@ -73,7 +73,7 @@ type ProfilePageProps = {
         deliveryOption: string
         uploadedImages: string[]
         onUploadedImagesChange: (images: string[]) => void
-        onSubmit: (e: FormEvent<HTMLFormElement>) => Promise<void>
+        onSubmit: (e: SubmitEvent<HTMLFormElement>) => Promise<void>
         onTitleChange: (v: string) => void
         onDescriptionChange: (v: string) => void
         onPriceChange: (v: string) => void

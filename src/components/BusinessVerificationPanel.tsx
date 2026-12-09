@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import PhoneInput from './PhoneInput'
 import { supabase } from '../lib/supabaseClient'
 import { getFunctionErrorMessage } from '../utils/functionError'
@@ -125,7 +125,7 @@ export function BusinessVerificationPanel() {
   }, [reloadKey])
 
 
-  const submitDocument = async (event: FormEvent<HTMLFormElement>) => {
+  const submitDocument = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!docFile) return
     if (!isValidDocumentNumber(docNumber)) {
@@ -150,7 +150,7 @@ export function BusinessVerificationPanel() {
     }
   }
 
-  const submitEndorsement = async (event: FormEvent<HTMLFormElement>) => {
+  const submitEndorsement = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!letterFile) return
     if (!isValidEndorserPhone(endorserPhone)) {

@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent, type ChangeEvent } from 'react'
+import { useState, useEffect, type SubmitEvent, type ChangeEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { CATEGORY_OPTIONS, CONDITION_OPTIONS } from '../features/marketplace/constants'
@@ -787,7 +787,7 @@ function ListingRatingReviewBox({ currentUserName }: { currentUserName: string }
   const [isAnonymous, setIsAnonymous] = useState(false)
   const [reviews, setReviews] = useState<Array<{ id: string; name: string; rating: number; comment: string; isAnon: boolean; date: string }>>([])
 
-  const handleSubmitReview = (e: FormEvent) => {
+  const handleSubmitReview = (e: SubmitEvent) => {
     e.preventDefault()
     if (!comment.trim()) return
     const newRev = {
@@ -911,7 +911,7 @@ type ListingFormPageProps = {
   deliveryOption: string
   uploadedImages: string[]
   onUploadedImagesChange: (images: string[]) => void
-  onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void> | void
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => Promise<void> | void
   onCancel: () => void
   onTitleChange: (value: string) => void
   onDescriptionChange: (value: string) => void
@@ -1004,7 +1004,7 @@ export function ListingFormPage({
     return deliveryOption ? deliveryOption.split(', ') : ['Meetup']
   })
 
-  const handleValidatedSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleValidatedSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrorText('')
     const numericPrice = Number(price)

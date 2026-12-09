@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
+import { useEffect, useMemo, useState, type Dispatch, type SubmitEvent, type SetStateAction } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
@@ -146,8 +146,8 @@ export interface MarketplaceAppModel {
   handleSignup: (captchaToken?: string) => Promise<void>
   handleLogout: () => Promise<void>
   resetForm: () => void
-  handleCreateListing: (event: FormEvent<HTMLFormElement>) => Promise<void>
-  handleUpdateListing: (event: FormEvent<HTMLFormElement>) => Promise<void>
+  handleCreateListing: (event: SubmitEvent<HTMLFormElement>) => Promise<void>
+  handleUpdateListing: (event: SubmitEvent<HTMLFormElement>) => Promise<void>
   openListing: (listing: Listing) => void
   openEditListing: (listing: Listing) => void
   toggleSave: (listingId: number) => void
@@ -1318,7 +1318,7 @@ export function useMarketplaceApp(): MarketplaceAppModel {
     setUseGlobalRenewal(true)
   }
 
-  const handleCreateListing = async (event: FormEvent<HTMLFormElement>) => {
+  const handleCreateListing = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!session) {
       setMessage('Please sign in to create a listing')
@@ -1367,7 +1367,7 @@ export function useMarketplaceApp(): MarketplaceAppModel {
     navigate('/')
   }
 
-  const handleUpdateListing = async (event: FormEvent<HTMLFormElement>) => {
+  const handleUpdateListing = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!editingListing) return
     const listingPrice = Number(price)

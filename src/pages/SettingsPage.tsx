@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import type { Listing, BusinessProfile, Profile } from '../types'
@@ -97,7 +97,7 @@ export function SettingsPage({
         return () => { active = false }
     }, [activeTab, legalTab])
 
-    const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
+    const handlePasswordChange = async (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault()
         const validationError = getPasswordChangeValidationError(passwordCurrent, passwordNew, passwordConfirm)
         if (validationError) {

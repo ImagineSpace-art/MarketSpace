@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import { adminSupabase } from '../lib/adminSupabaseClient'
 import { DestructiveActionDialog } from '../components/DestructiveActionDialog'
 import './AdminAnnouncementsPage.css'
@@ -42,7 +42,7 @@ export function AdminAnnouncementsPage() {
     return () => window.clearTimeout(timer)
   }, [loadAnnouncement])
 
-  const publish = async (event: FormEvent<HTMLFormElement>) => {
+  const publish = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
     setNotice('')

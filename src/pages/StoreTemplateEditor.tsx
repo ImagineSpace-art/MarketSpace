@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type SubmitEvent } from 'react'
 import type { BusinessProfile, Listing } from '../types'
 import { getStoreTemplateSlots, STORE_ACCENT_PALETTE, type StoreTemplateContent, type StoreTemplateId } from '../features/store-templates/storeTemplateSchema'
 import { getStoreTemplateImageUrl, uploadStoreTemplateImage } from '../features/store-templates/storeTemplateAssets'
@@ -106,7 +106,7 @@ export function StoreTemplateEditor({ businessProfile, myListings, onSave, onClo
     setMessage('')
   }
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setMessage('')
     setIsSaving(true)

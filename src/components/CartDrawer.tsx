@@ -43,7 +43,7 @@ export function CartDrawer({
   const shippingFee = subtotal >= 500 || items.length === 0 ? 0 : 45
   const total = subtotal + shippingFee
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = (e: React.SubmitEvent) => {
     e.preventDefault()
     if (!isTextWithin(deliveryAddress, 5, LIMITS.address)) {
       setCheckoutError('Enter a delivery address between 5 and 200 characters.')

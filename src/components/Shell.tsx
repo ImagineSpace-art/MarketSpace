@@ -147,7 +147,7 @@ export function Shell({
     navigate(`/search${params.toString() ? `?${params.toString()}` : ''}`)
   }
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = (e: React.SubmitEvent) => {
     e.preventDefault()
     const query = searchQuery.trim()
     onSearchQueryChange(query)

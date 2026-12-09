@@ -83,7 +83,7 @@ function MarketplaceAdCard({ ad, session }: { ad: BusinessAd & { sellerName: str
     setEngagementBusy(false)
   }
 
-  const submitComment = async (event: React.FormEvent) => {
+  const submitComment = async (event: React.SubmitEvent) => {
     event.preventDefault()
     if (!session) { navigate('/login'); return }
     if (!comment.trim()) return

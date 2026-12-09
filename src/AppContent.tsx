@@ -1,4 +1,4 @@
-import { type ComponentProps, type FormEvent, useState, useEffect } from 'react'
+import { type ComponentProps, type SubmitEvent, useState, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import './App.css'
 import { Shell } from './components/Shell'
@@ -354,7 +354,7 @@ export function AppContent() {
     )
   }
 
-  const handleAuthSubmit = async (event: FormEvent<HTMLFormElement>, captchaToken?: string) => {
+  const handleAuthSubmit = async (event: SubmitEvent<HTMLFormElement>, captchaToken?: string) => {
     event.preventDefault()
     if (location.pathname === '/login' || location.pathname === '/auth') {
       await handleLogin()

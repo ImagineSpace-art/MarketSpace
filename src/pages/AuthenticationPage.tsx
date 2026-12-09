@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useState, type SubmitEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { validatePassword } from '../utils/passwordValidation'
 import { isValidEmail, sanitizePersonName, validatePersonName } from '../../supabase/functions/_shared/inputValidation'
@@ -19,7 +19,7 @@ type AuthPageProps = {
   onAuthPasswordChange: (value: string) => void
   onAuthFirstNameChange: (value: string) => void
   onAuthLastNameChange: (value: string) => void
-  onSubmit: (event: FormEvent<HTMLFormElement>, captchaToken?: string) => Promise<void> | void
+  onSubmit: (event: SubmitEvent<HTMLFormElement>, captchaToken?: string) => Promise<void> | void
   onSwitchMode: () => void
   onLogout: () => void
   onGoProfile: () => void
@@ -69,7 +69,7 @@ export function AuthPage({
   const passwordRules = validatePassword(authPassword)
   const passwordsMatch = authPassword === confirmPassword
 
-  const handleFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setLocalError('')
 
@@ -138,7 +138,7 @@ export function AuthPage({
     }, 4000)
   }
 
-  const handleForgotSubmit = async (e: FormEvent) => {
+  const handleForgotSubmit = async (e: SubmitEvent) => {
     e.preventDefault()
     const email = forgotEmail.trim()
     if (forgotBusy) {
