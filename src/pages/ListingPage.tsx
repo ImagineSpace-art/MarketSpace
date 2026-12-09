@@ -1045,6 +1045,14 @@ export function ListingFormPage({
     return () => { active = false }
   }, [])
 
+  // A seller who owns a store always publishes as that store (the database enforces this),
+  // so switch the form to "store" instead of offering a choice that would be ignored.
+  useEffect(() => {
+    if (businessProfile && publishAs !== 'store' && onPublishAsChange) {
+      onPublishAsChange('store')
+    }
+  }, [businessProfile, publishAs, onPublishAsChange])
+
   const toggleDeliveryMethod = (method: string) => {
     let updated: string[]
     if (selectedDeliveryMethods.includes(method)) {
@@ -1301,6 +1309,7 @@ export function ListingFormPage({
               Publishing Entity <span style={{ color: '#ef4444' }}>*</span>
             </label>
             <div className="listing-choice-grid" role="radiogroup" aria-label="Publishing entity">
+{!businessProfile && (
               <label className={`listing-choice-card${publishAs === 'private' ? ' is-selected' : ''}`}>
                 <input
                   type="radio"
@@ -1314,6 +1323,7 @@ export function ListingFormPage({
                   <span className="listing-choice-description">Publish as an individual</span>
                 </div>
               </label>
+)}
               <label className={`listing-choice-card${publishAs === 'store' ? ' is-selected' : ''}${!businessProfile ? ' is-disabled' : ''}`}>
                 <input
                   type="radio"
