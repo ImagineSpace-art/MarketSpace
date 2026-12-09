@@ -201,6 +201,7 @@ export function BusinessEvidenceReview({ storeId, onReadinessChange, onChanged }
         <strong>2. Video call — {passedVideo ? 'passed' : pendingVideo ? 'in progress' : latestVideo ? statusText(latestVideo.status) : 'not started'}</strong>
         {!pendingVideo && !isVerified && (
           <div style={{ display: 'grid', gap: '6px' }}>
+            <small>Seller's chosen call: {callLabel(evidence.store)}</small>
             {latestVideo?.status === 'failed' && latestVideo.notes && <small>Last check failed: {latestVideo.notes}</small>}
             <button type="button" className="secondary-btn compact-btn" disabled={locked} onClick={() => void act({ action: 'start_video_check', storeId })}>Start video check</button>
             {!verifiedDocument && <small>Tip: verify the document first so you can compare it with the originals on the call.</small>}

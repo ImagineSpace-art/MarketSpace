@@ -412,14 +412,29 @@ export function useMarketplaceApp(): MarketplaceAppModel {
   const [listingKindFilter, setListingKindFilter] = useState<'all' | 'item' | 'service'>('all')
   const [canMessage, setCanMessage] = useState(true)
 
-  useEffect(() => {
-    if (message) {
-      const timer = setTimeout(() => {
-        setMessage('')
-      }, 2000)
-      return () => clearTimeout(timer)
+  useEffect(function handleMessageTimer() {
+    // 1. If there is no message, do nothing
+    if (!message) {
+      return;
     }
-  }, [message])
+
+    // 2. Define what happens when the 2 seconds are up
+    function clearMessage() {
+      setMessage('');
+    }
+
+    // 3. Start the 2-second countdown
+    const timer = setTimeout(clearMessage, 2000);
+
+    // 4. Define how to cancel the timer if the message changes early
+    function cancelTimer() {
+      clearTimeout(timer);
+    }
+
+    // 5. Give React the cancel function for cleanup
+    return cancelTimer;
+  }, [message]);
+
 
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null)
   const [allBusinesses, setAllBusinesses] = useState<Record<string, BusinessProfile>>({})
