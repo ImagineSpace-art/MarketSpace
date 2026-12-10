@@ -29,6 +29,28 @@ For a new Supabase project, first apply the existing baseline schema in
 preserve its current schema and apply the pending migrations. Link the CLI to the
 intended project before pushing migrations.
 
+### Rebuilding the database from scratch
+
+The database is defined by two sets of files, applied in this order:
+
+1. `src/supabase_schema.sql`: the baseline. It creates the 10 original core tables
+   (profiles, stores, listings, saved_listings, chats, messages, notifications,
+   reviews, analytics_events, store_followers). Run it once in the Supabase SQL editor.
+2. `supabase/migrations/*.sql`: every later change, applied in filename (date) order
+   with `supabase db push`. These add the remaining tables (store registration and
+   verification, reports, boosts, locations and so on), the security rules (RLS
+   policies and function permissions), the listing-expiry function and the scheduled jobs.
+
+The live pilot database has about 42 tables in the `public` schema; the baseline alone
+has 10, so the migrations are required. Some things are not SQL and must be set up
+separately: Edge Function secrets, deploying the functions in `supabase/functions`,
+the storage buckets, and the `pg_cron` / `pg_net` extensions (enable them in the
+Supabase dashboard before pushing the cron migrations).
+
+The baseline and migrations have not been replayed end to end on an empty project, and
+the live database may differ in small ways. If a migration fails on a fresh project,
+compare it with the live schema (`supabase db dump --schema public`) before editing it.
+
 Storefront guest messaging is added by
 `supabase/migrations/202611140001_store_guest_messaging.sql`. Guests can start
 and resume store conversations without a MarketSpace account using a private
