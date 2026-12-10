@@ -2,6 +2,41 @@
 
 A standalone marketplace web app built with React, TypeScript, Vite, and Supabase.
 
+## Start here (quick start for markers)
+
+MarketSpace is an online store builder and marketplace for stores in a mall. The pilot is
+limited to Iringa Mall. This ZIP contains the system code and the database.
+
+| What | Where |
+| --- | --- |
+| Web app (React + TypeScript + Vite) | `src/` |
+| Database, complete in one file | `database/marketspace_full_setup.sql` |
+| Database pieces (baseline + migrations) | `src/supabase_schema.sql`, `supabase/migrations/` |
+| Server code (Supabase Edge Functions) | `supabase/functions/` |
+| Automated tests | `src/**/*.test.ts`, `supabase/tests/` |
+
+To run it yourself:
+
+1. Create a free project at supabase.com. In **Database > Extensions** enable `pg_cron`.
+2. Open the **SQL editor**, paste the whole of `database/marketspace_full_setup.sql` and run
+   it once. This builds the entire database (42 tables, security rules, functions).
+3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key
+   (Project Settings > API). Keep `VITE_PHONE_OTP_REQUIRED=false` for local testing.
+4. `npm install`, then `npm run dev`, and open the address it prints.
+5. Sign up in the app to create your own account. Everything a normal user and a store owner
+   do works from here. Store registration also needs the Edge Functions deployed (see
+   "Supabase project configuration" below).
+6. To open the moderator/admin screens, sign up first, then run this in the SQL editor,
+   using your own email:
+
+   ```sql
+   insert into public.store_admins (user_id, role)
+   select id, 'admin' from auth.users where email = 'your-email@example.com';
+   ```
+
+Run the tests with `npm test` and a production build with `npm run build`.
+The sections below give the full details.
+
 ## Setup
 
 1. Copy `.env.example` to `.env.local` and add your Supabase project values:
