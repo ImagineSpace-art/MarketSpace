@@ -1,8 +1,20 @@
-UPDATE public.stores
-SET customer_care = COALESCE(customer_care, '{}'::jsonb)
-  || jsonb_build_object('phone', NULLIF(BTRIM(whatsapp), ''))
-WHERE NULLIF(BTRIM(whatsapp), '') IS NOT NULL
-  AND NULLIF(BTRIM(customer_care ->> 'phone'), '') IS NULL;
+-- Older databases still have stores.whatsapp; a fresh install (baseline already
+-- without that column) skips this copy step.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'stores' AND column_name = 'whatsapp'
+  ) THEN
+    EXECUTE $q$
+      UPDATE public.stores
+      SET customer_care = COALESCE(customer_care, '{}'::jsonb)
+        || jsonb_build_object('phone', NULLIF(BTRIM(whatsapp), ''))
+      WHERE NULLIF(BTRIM(whatsapp), '') IS NOT NULL
+        AND NULLIF(BTRIM(customer_care ->> 'phone'), '') IS NULL
+    $q$;
+  END IF;
+END $$;
 
 UPDATE public.stores
 SET template_content = jsonb_set(

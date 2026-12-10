@@ -31,15 +31,22 @@ intended project before pushing migrations.
 
 ### Rebuilding the database from scratch
 
-The database is defined by two sets of files, applied in this order:
+**Quickest way (one file):** `database/marketspace_full_setup.sql` contains the whole
+database: the baseline schema plus every migration, in order. Create an empty Supabase
+project, enable the `pg_cron` extension (Database > Extensions), then run the file once in
+the SQL editor (or `psql "$DATABASE_URL" -f database/marketspace_full_setup.sql`). It
+creates all 42 tables, the row-level-security policies, the functions and triggers, the
+scheduled jobs, the storage buckets and the starting data (locations, platform terms).
+After changing a migration, regenerate it with `scripts/build-database-sql.sh`.
 
-1. `src/supabase_schema.sql`: the baseline. It creates the 10 original core tables
-   (profiles, stores, listings, saved_listings, chats, messages, notifications,
-   reviews, analytics_events, store_followers). Run it once in the Supabase SQL editor.
-2. `supabase/migrations/*.sql`: every later change, applied in filename (date) order
-   with `supabase db push`. These add the remaining tables (store registration and
-   verification, reports, boosts, locations and so on), the security rules (RLS
-   policies and function permissions), the listing-expiry function and the scheduled jobs.
+**Step by step (same result):**
+
+1. `src/supabase_schema.sql`: the baseline with the 10 original core tables. Run it once
+   in the Supabase SQL editor.
+2. `supabase/migrations/*.sql`: every later change, applied in filename (date) order with
+   `supabase db push`.
+
+For an already-running project do NOT run the one-file setup; use `supabase db push`.
 
 The live pilot database has about 42 tables in the `public` schema; the baseline alone
 has 10, so the migrations are required. Some things are not SQL and must be set up
@@ -47,9 +54,10 @@ separately: Edge Function secrets, deploying the functions in `supabase/function
 the storage buckets, and the `pg_cron` / `pg_net` extensions (enable them in the
 Supabase dashboard before pushing the cron migrations).
 
-The baseline and migrations have not been replayed end to end on an empty project, and
-the live database may differ in small ways. If a migration fails on a fresh project,
-compare it with the live schema (`supabase db dump --schema public`) before editing it.
+The one-file setup was replayed end to end on an empty PostgreSQL 16 database (with
+stand-ins for Supabase's own `auth`, `storage` and `cron` schemas) and produced the same 42
+tables. It has not been run on a brand-new hosted Supabase project, so if a step fails
+compare with the live schema (`supabase db dump --schema public`).
 
 Storefront guest messaging is added by
 `supabase/migrations/202611140001_store_guest_messaging.sql`. Guests can start
