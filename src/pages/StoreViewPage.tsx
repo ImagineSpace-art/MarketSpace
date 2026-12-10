@@ -139,6 +139,7 @@ export function StoreViewPage({
 
     return matchingStoreListings
   }, [
+    currentUserId,
     globalRenewalDay,
     globalRenewalFrequency,
     isOwner,

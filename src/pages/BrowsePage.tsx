@@ -251,7 +251,7 @@ export function BrowsePage({
   }, [allBusinesses])
 
   const browseListings = useMemo(
-    () => getBrowseListings(listings, globalRenewalFrequency, globalRenewalDay, Date.now(), session?.user?.id ?? null),
+    () => getBrowseListings(listings, globalRenewalFrequency, globalRenewalDay, undefined, session?.user?.id ?? null),
     [globalRenewalDay, globalRenewalFrequency, listings, session?.user?.id]
   )
 
