@@ -54,10 +54,10 @@ separately: Edge Function secrets, deploying the functions in `supabase/function
 the storage buckets, and the `pg_cron` / `pg_net` extensions (enable them in the
 Supabase dashboard before pushing the cron migrations).
 
-The one-file setup was replayed end to end on an empty PostgreSQL 16 database (with
-stand-ins for Supabase's own `auth`, `storage` and `cron` schemas) and produced the same 42
-tables. It has not been run on a brand-new hosted Supabase project, so if a step fails
-compare with the live schema (`supabase db dump --schema public`).
+The one-file setup was run on an empty PostgreSQL 16 database and on a brand-new hosted
+Supabase project (10 Dec 2026). Both produced 42 tables, 15 marketplace locations and the
+scheduled jobs. If a step ever fails, compare with the live schema
+(`supabase db dump --schema public`).
 
 Storefront guest messaging is added by
 `supabase/migrations/202611140001_store_guest_messaging.sql`. Guests can start
