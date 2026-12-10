@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type Dispatch, type SubmitEvent, type Set
 import type { Session } from '@supabase/supabase-js'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
-import { isListingExpired } from './listingExpiry'
+import { isListingExpiredForViewer } from './listingExpiry'
 import { CATEGORY_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS } from './constants'
 import type { Listing, Profile, View, BusinessProfile, BusinessAd, StoreCollection, StoreReview, StoreTemplateContent, StoreTemplateId, ActiveVisibilityBoost } from '../../types'
 import { logAnalyticsEvent, toggleStoreFollowInDb } from '../../services/analytics'
@@ -1777,7 +1777,7 @@ export function useMarketplaceApp(): MarketplaceAppModel {
       .filter((listing) => {
         const listingPrice = Number(String(listing.price).replace(/[^\d.]/g, ''))
 
-        if (listing.user_id !== session?.user?.id && isListingExpired(listing, globalRenewalFrequency, globalRenewalDay)) {
+        if (listing.user_id !== session?.user?.id && isListingExpiredForViewer(listing, session?.user?.id, globalRenewalFrequency, globalRenewalDay)) {
           return false
         }
         if (listing.status && !['active', 'available'].includes(listing.status.toLowerCase())) {

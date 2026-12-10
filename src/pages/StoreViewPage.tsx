@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { BusinessProfile, Listing, StoreCartItem, StoreReview } from '../types'
 import { logAnalyticsEvent } from '../services/analytics'
-import { isListingExpired } from '../features/marketplace/listingExpiry'
+import { isListingExpiredForViewer } from '../features/marketplace/listingExpiry'
 import { BoutiqueGridTemplate } from './BoutiqueGridTemplate'
 import { StorefrontLandingTemplate } from './StorefrontLandingTemplate'
 import { TemplateStoreListingView } from './TemplateStoreListingView'
@@ -113,8 +113,9 @@ export function StoreViewPage({
         return true
       }
 
-      const listingHasExpired = isListingExpired(
+      const listingHasExpired = isListingExpiredForViewer(
         listing,
+        currentUserId,
         globalRenewalFrequency,
         globalRenewalDay,
       )

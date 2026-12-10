@@ -1,5 +1,5 @@
 import type { Listing } from '../types'
-import { isListingExpired } from '../features/marketplace/listingExpiry'
+import { isListingExpiredForViewer } from '../features/marketplace/listingExpiry'
 
 const NEW_ARRIVAL_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 
@@ -81,6 +81,7 @@ export function getBrowseListings(
   globalFrequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' = 'weekly',
   globalDay = 'Monday',
   now = Date.now(),
+  viewerId: string | null = null,
 ): Listing[] {
   const browseListings: Listing[] = []
 
@@ -99,7 +100,7 @@ export function getBrowseListings(
       continue
     }
 
-    const hasExpired = isListingExpired(listing, globalFrequency, globalDay, now)
+    const hasExpired = isListingExpiredForViewer(listing, viewerId, globalFrequency, globalDay, now)
 
     if (hasExpired) {
       continue

@@ -56,21 +56,32 @@ describe('isNewArrival', () => {
 })
 
 describe('getBrowseListings', () => {
-  it('excludes expired and inactive listings while retaining active and legacy listings', () => {
+  it('excludes inactive and server-expired listings while retaining active and legacy listings', () => {
     const listings = [
       makeListing(1, now - 2 * 24 * 60 * 60 * 1000, 'active'),
       makeListing(2, now - 9 * 24 * 60 * 60 * 1000, 'available'),
       makeListing(3, now - 2 * 24 * 60 * 60 * 1000, 'paused'),
       makeListing(4, now - 2 * 24 * 60 * 60 * 1000),
+      makeListing(5, now - 2 * 24 * 60 * 60 * 1000, 'Expired'),
     ]
 
     expect(getBrowseListings(listings, 'weekly', 'Monday', now).map(listing => listing.id))
-      .toEqual([1, 4])
+      .toEqual([1, 2, 4])
   })
 
-  it('uses the configured global renewal frequency', () => {
-    const listing = makeListing(1, now - 2 * 24 * 60 * 60 * 1000, 'active')
+  it("does not apply the viewer's renewal setting to other sellers' listings", () => {
+    const listing = makeListing(1, now - 9 * 24 * 60 * 60 * 1000, 'Available')
+    listing.user_id = 'owner'
+    listing.use_global_renewal = true
 
-    expect(getBrowseListings([listing], 'daily', 'Monday', now)).toEqual([])
+    // Viewer's own setting is weekly, but the owner's rule (monthly) kept it alive on the server.
+    expect(getBrowseListings([listing], 'weekly', 'Monday', now, 'someone-else')).toEqual([listing])
+  })
+
+  it("still applies the owner's own renewal setting in the owner's view", () => {
+    const listing = makeListing(1, now - 2 * 24 * 60 * 60 * 1000, 'active')
+    listing.user_id = 'owner'
+
+    expect(getBrowseListings([listing], 'daily', 'Monday', now, 'owner')).toEqual([])
   })
 })

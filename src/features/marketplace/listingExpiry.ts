@@ -142,3 +142,25 @@ export function isListingExpired(
 
   return false
 }
+
+/**
+ * Expiry check that is safe to use for any viewer.
+ * The database decides expiry using the OWNER's renewal settings and marks the
+ * listing 'Expired'. A buyer's own renewal setting must never hide someone
+ * else's listing, so only the owner's view recalculates the deadline locally.
+ */
+export function isListingExpiredForViewer(
+  listing: Listing,
+  viewerId: string | null | undefined,
+  globalFrequency: RenewalFrequency = 'weekly',
+  globalDay = 'Monday',
+  now = Date.now(),
+): boolean {
+  const isOwner = Boolean(viewerId) && listing.user_id === viewerId
+
+  if (isOwner) {
+    return isListingExpired(listing, globalFrequency, globalDay, now)
+  }
+
+  return (listing.status ?? '').toLowerCase() === 'expired'
+}

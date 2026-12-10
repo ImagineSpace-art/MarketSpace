@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 're
 import './App.css'
 import { Shell } from './components/Shell'
 import { useMarketplaceApp } from './features/marketplace/useMarketplaceApp'
-import { isListingExpired } from './features/marketplace/listingExpiry'
+import { isListingExpiredForViewer } from './features/marketplace/listingExpiry'
 import { ListingDetailPage, ListingFormPage } from './pages/ListingPage'
 import { SavedItemsPage } from './pages/SavedNotificationsPage'
 import { MessagesPage } from './pages/MessagesPage'
@@ -1060,7 +1060,7 @@ function ListingDetailRoute({ listings, loading, session, navigate, handleStartC
   if (listing && listing.moderation_status !== 'approved') {
     return <Navigate to="/browse" replace />
   }
-  if (listing && listing.user_id !== session?.user?.id && (isListingExpired(listing, globalRenewalFrequency, globalRenewalDay) || (listing.status && !['active', 'available'].includes(listing.status.toLowerCase())))) {
+  if (listing && listing.user_id !== session?.user?.id && (isListingExpiredForViewer(listing, session?.user?.id, globalRenewalFrequency, globalRenewalDay) || (listing.status && !['active', 'available'].includes(listing.status.toLowerCase())))) {
     return <Navigate to="/browse" replace />
   }
   if (!listing) {
